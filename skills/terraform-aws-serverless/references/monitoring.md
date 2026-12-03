@@ -46,7 +46,11 @@ resource "aws_cloudwatch_metric_alarm" "errors" {
   alarm_actions = [var.sns_topic_arn]
   ok_actions    = [var.sns_topic_arn]
 }
+```
 
+`notBreaching` is right for `Errors`, because no invocations is not an error. It also means a function that stopped being invoked (a broken trigger, a disabled event source mapping, an expired schedule) looks healthy forever. Pair it with one liveness alarm per function that must run: `Invocations` Sum < 1 over the expected interval with `treat_missing_data = "breaching"`, or, for a queue or stream consumer, `ApproximateAgeOfOldestMessage` or `IteratorAge`.
+
+```hcl
 # Duration approaching timeout
 resource "aws_cloudwatch_metric_alarm" "duration" {
   alarm_name          = "${var.function_name}-duration"

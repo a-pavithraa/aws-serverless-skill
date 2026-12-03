@@ -35,33 +35,9 @@ EventBridge Pipes connect a source to a target with optional filtering and input
 
 ---
 
-## Step Functions vs Single Lambda
+## Step Functions
 
-> Source: [When to use Step Functions vs. doing it all in a Lambda function](https://theburningmonk.com/2024/03/when-to-use-step-functions-vs-doing-it-all-in-a-lambda-function/) — Yan Cui
-
-### Decision Flow
-
-```
-Does the workflow have human approval or wait-for-external-event steps?
-  → Yes: Step Functions (Lambda billing during idle is wasteful)
-
-Could execution exceed 15 minutes?
-  → Yes: Step Functions Standard
-
-Do you need per-step audit trails for compliance?
-  → Yes: Step Functions
-
-Is the workflow a straight sequence with no branching, retries, or waits?
-  → Yes: Single Lambda (simpler, cheaper, faster to build)
-
-Does cost or concurrency at very high scale matter?
-  → Yes: Single Lambda (no per-transition cost, higher throughput ceiling)
-
-Otherwise: Step Functions — the operational benefits outweigh the cost for
-business-critical workflows.
-```
-
-Cost note: Step Functions Standard charges $25 per million state transitions on top of compute costs.
+Whether a workflow belongs in Step Functions, a Lambda durable function or one function is decided by AWS's `aws-serverless` skill (orchestration step). Once Step Functions is chosen, these patterns apply.
 
 ### Hybrid Pattern: Nest Express Inside Standard
 
@@ -136,13 +112,13 @@ resource "aws_api_gateway_integration" "sqs" {
 ```hcl
 resource "aws_sqs_queue" "main" {
   name                       = "${local.name_prefix}-queue"
-  visibility_timeout_seconds = 300  # 6x Lambda timeout
+  visibility_timeout_seconds = 300  # 6x Lambda timeout, plus maximum_batching_window_in_seconds if set
   message_retention_seconds  = 1209600  # 14 days
   receive_wait_time_seconds  = 20  # Long polling
 
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.dlq.arn
-    maxReceiveCount     = 3
+    maxReceiveCount     = 5  # AWS recommends at least 5 for a Lambda consumer
   })
 }
 
@@ -158,6 +134,10 @@ resource "aws_lambda_event_source_mapping" "sqs" {
   function_response_types = ["ReportBatchItemFailures"]
 }
 ```
+
+Lambda checks `function timeout <= visibility timeout` only when the mapping is created or updated. Raising the function timeout later passes silently, and messages then reappear while the function is still processing them. Raise the queue's visibility timeout first.
+
+> *Source: [SQS event source configuration](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html) · verified 2026-11-29*
 
 ### Partial Batch Failure Handling
 
@@ -220,31 +200,3 @@ TTL deletes emit `REMOVE` with `userIdentity.type = "Service"`. Filter these if 
 ## Idempotency
 
 For event-driven consumers, use Lambda Powertools idempotency — see `lambda-powertools.md`. Use `event_key_jmespath` to scope the idempotency key (e.g., `"body.order_id"`).
-
----
-
-## Service Selection
-
-```
-Need ordering guarantee?
-  → Yes: Kinesis or SQS FIFO
-  → No: Continue
-
-Multiple consumers need same event?
-  → Yes: SNS fan-out or EventBridge
-  → No: SQS
-
-Need to react to DB changes?
-  → Yes: DynamoDB Streams
-  → No: Continue
-
-Complex multi-step workflow?
-  → No: Direct Lambda invocation or SQS
-  → Yes: Step Functions — which type?
-      Exactly-once + long-running (>5 min) + low frequency?
-        → Standard Workflow
-      High-throughput + many transitions + ≤5 min?
-        → Express Workflow
-      Both?
-        → Hybrid: Standard outer + Express inner
-```

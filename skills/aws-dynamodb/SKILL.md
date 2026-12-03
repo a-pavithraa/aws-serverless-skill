@@ -54,6 +54,8 @@ If the build needs several related entities, such as users, organizations and pr
 - **Don't** count children at read time via Query+count — store a reference count on the parent and increment atomically via TransactWriteItems
 - **Don't** assume TTL-expired items are gone immediately — DynamoDB TTL has a 48h deletion window; guard reads with `FilterExpression: TTL > current_epoch`
 - **Don't** put two entity types in the same PK namespace without a shared-namespace decision — if names must be globally unique (e.g., users vs orgs), use the same PK prefix intentionally and let `attribute_not_exists` enforce the constraint
+- **Don't** default to DAX for a read cache — DAX runs provisioned nodes in your VPC. For a new cache, use DynamoDB caching on ElastiCache Serverless for Valkey: it serves cached reads and stays current as the table changes, at no charge beyond the cache. It needs Valkey 9.0+ and is turned on when the cache is created, so an existing cache has to be recreated. Check the Terraform provider supports the setting before you write it in HCL
+  > *Source: [DynamoDB caching with ElastiCache Serverless](https://aws.amazon.com/about-aws/whats-new/2026/11/dynamodb-caching-elasticache/) · verified 2026-12-02*
 
 ## Decision Frameworks
 

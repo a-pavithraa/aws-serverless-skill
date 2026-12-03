@@ -13,6 +13,36 @@ Work down this list, and stop at the first step that answers the question you ha
 
 On a service with one task, a sidecar marked `essential = true` adds a new way to stop the application. Add one only for steps 5 and 6.
 
+### What steps 3 and 4 cost
+
+- Every custom metric series (each name and dimension combination) costs $0.30 a month for the first 10,000 in us-east-1, prorated by the hour. The publish interval does not change the price.
+- A log metric filter has no charge of its own, but the metric it creates is a custom metric, billed for the hours in which it has data. A filter with no `default_value` and no dimension publishes a datapoint only when a line matches, so an `ERROR` filter costs cents a month in a quiet service. `default_value = 0` publishes every minute and makes it a full $0.30 series. A dimension multiplies that by every value seen.
+- A metrics library that exports everything it records publishes hundreds of series: one per route, status, exception type and pool. Export an allow-list, and test the list, so a new tag does not multiply the bill. In one Spring Boot service a full export came to 200–250 series (about $60–75 a month), and an allow-list to about 50 (observed 2026-11-16).
+- The same multiplication happens through an OpenTelemetry collector that writes to CloudWatch. Two defaults do it: percentile histograms (one series per bucket per route) and a `service.instance.id` that changes on every task start, which the exporter turns into a dimension. Drop both in the collector before export (a `filter` processor with the allow-list, and a `transform` or `resource` processor that deletes `service.instance.id`), or export no metrics at all and rely on the load balancer's metrics plus the `ERROR` filter below. A collector also takes CPU and memory from every task.
+- The cheapest alert that still catches unknown failures is one metric filter on `ERROR` lines, with no dimensions and no `default_value`, and an alarm with `treat_missing_data = "notBreaching"`. It works only if every failure path logs at `ERROR`, including failed scheduled jobs and sweeps that stop early, not only HTTP requests, so pin those log levels with tests.
+- On the task role, scope `cloudwatch:PutMetricData` with the `cloudwatch:namespace` condition key. It has no resource ARN (see `terraform-aws`, security-iam reference).
+
+> *Sources: [Custom metrics pricing](https://aws.amazon.com/blogs/aws/aws-price-reduction-cloudwatch-custom-metrics/) · verified 2026-11-28; [Metric filter default value](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/FilterAndPatternSyntaxForMetricFilters.html) · verified 2026-11-29*
+
+### Which custom metrics are worth it
+
+A metric is worth its cost when something reads it within minutes: an alarm, a deployment rollback, or a dashboard a person watches during an incident. Everything else is a report, and reports come from the database or the logs. Ask these in order, and stop at the first that answers:
+
+1. **Does AWS already publish it?** Request count, 5xx, latency, queue depth, message age, Lambda errors and task CPU come from the load balancer, SQS, Lambda and ECS at no charge. A `@Timed` on the controller that fronts the load balancer duplicates `TargetResponseTime` at $0.30 a series.
+2. **Is the row already in the database?** A count of orders placed or tickets created is one `SELECT` away. The query is exact and works for any past period. A counter is neither: it resets when the task restarts, loses the interval between the last push and a crash, and holds nothing from before the day it was added.
+3. **Is it a failure?** Then it is an `ERROR` log line, and the one metric filter on `ERROR` already alarms on it. A counter per failure type is justified only when two failures need different alarm thresholds, for example a denied request (expected, alarm at a high rate) and an outage of a dependency (alarm on the first one). Those are two log lines with different levels or markers, not two counters.
+4. **Would its absence be the only sign of a fault?** A job that runs every hour and silently stops, or an integration that returns 200 while writing nothing, shows up in no error path. That is the case for a counter: alarm on `Sum < 1` over the expected interval, with `treat_missing_data = "breaching"`. Keep the tag set closed: `job` and `result`, never an id, a user or a path from input.
+5. **Is it a resource that fills up?** Connection pool pending, thread pool queue, heap. These are gauges that predict the next outage, and only the ones a person has acted on before earn a dashboard panel.
+
+Two sizing rules once a metric passes:
+
+- Each tag value is a series. Keep the cardinality of a metric under 10, and the number of tagged metrics to a handful. A tag whose values come from input (`uri` of a 404, a tenant, a contact id) grows without bound.
+- Timers publish count, sum, average and max as separate series, and percentile histograms add one series per bucket. A `@Timed` on one route with `outcome` and `status` tags is about 20 series before any histogram.
+
+The cost model depends on the export path. A metrics library or collector that calls `PutMetricData` (Micrometer's CloudWatch registry, the collector's `awsemf` exporter) creates classic custom metrics at $0.30 a series a month. A collector that sends OTLP to CloudWatch's OTel metrics endpoint pays $0.50 per GB ingested with no per-series charge; 50 series every 10 seconds is about 6 GB and $3 a month, so cardinality costs little there and volume (interval, histogram buckets) is what to watch. Either way, delete a metric that no alarm and no incident dashboard reads.
+
+> *Sources: [Prometheus instrumentation practices](https://prometheus.io/docs/practices/instrumentation/) · verified 2026-11-29; [Micrometer tag values](https://docs.micrometer.io/micrometer/reference/concepts/naming.html) · verified 2026-11-29; [CloudWatch OTel metrics pricing](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/metrics-otel-pricing.html) · verified 2026-11-29*
+
 These steps assume CloudWatch stores the telemetry. For Grafana (LGTM or Grafana Cloud) or another OTLP backend, read [A backend other than CloudWatch](#a-backend-other-than-cloudwatch).
 
 Two shortcuts that do not work as expected:
@@ -106,7 +136,12 @@ For Grafana (Loki, Tempo and Mimir, or Grafana Cloud) or another OTLP vendor:
 Traces and their attributes are a second copy of what the application handles, with their own retention and their own readers. Before you turn tracing on for an application that handles PHI or other regulated data:
 
 - Check that the tracing service is on the compliance program's eligible-services list.
-- Drop or redact URL query strings, exception messages and request bodies in the agent or collector configuration.
+- Drop or redact URL query strings, exception messages and request bodies in the agent or collector configuration. "Keep personal data out of exception messages" is not a rule the application can keep: a database constraint error quotes the row's values, an AWS `ValidationException` repeats the input, and an HTTP client error carries the response body. Every handler that logs the exception exports those. In the collector, a `transform` processor that deletes `exception.message` from span events and log records, and keeps `exception.type` and the stack frames, removes all of them in one place. Prove it with a test that exports a library exception carrying a fake email and checks the stored record.
+- Put the trace id in the body of every 5xx response. A user or support person quotes it, and it leads straight to the logs, without anyone searching by time and guessing.
 - Keep the agent's SQL statement sanitizer on. Do not capture bind parameters.
 - Set retention on the trace and span log groups.
 - Give access to trace data only to people who may read the underlying records.
+- Log an AWS SDK failure by its exception class, HTTP status and AWS error code (for example `ThrottlingException 400 Throttling`), not by its message. The code tells throttling from `AccessDenied` from a KMS error, which is what an operator acts on. The message can echo request values.
+- A CloudWatch Logs data protection policy in audit mode counts log events with findings in the `LogEventsWithFindings` metric (`AWS/Logs`). Before you alarm on it, list the metric's real dimensions with `aws cloudwatch list-metrics --namespace AWS/Logs --metric-name LogEventsWithFindings`. An alarm on a dimension the metric does not have never fires.
+
+> *Source: [Data protection policies](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/cloudwatch-logs-data-protection-policies.html) · verified 2026-11-28*

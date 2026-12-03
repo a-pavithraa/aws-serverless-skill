@@ -44,7 +44,7 @@ When a request matches one of these, read the code it touches, then load the ski
 
 - A new AWS application or service: `creating-aws-projects`
 - Terraform layout, state, IAM, KMS or CI pipelines: `terraform-aws`
-- Lambda, API Gateway, SQS, SNS, EventBridge or Step Functions behavior: `aws-serverless`
+- Lambda, API Gateway, SQS, SNS, EventBridge or Step Functions in Terraform: `terraform-aws-serverless`
 - DynamoDB table design: `aws-dynamodb`
 - ECS Fargate services: task definitions, secrets, images, deployments or scaling past one task: `aws-ecs-fargate`
 - Amazon Connect flows, flow Lambda functions, security profiles or contact events: `aws-connect`

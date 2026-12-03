@@ -602,10 +602,16 @@ class Verifier:
         expected = [n for n in in_alarm if any(n.endswith(f"-{suffix}") for suffix in self.expected_alarms)]
         firing = [n for n in in_alarm if n not in expected]
         missing = sorted(set(names) - set(states))
+        unevaluated = sorted(n for n, s in states.items() if s == "INSUFFICIENT_DATA")
         if firing:
             self.add("alarms", "FAIL", f"in ALARM: {', '.join(firing)}", required=False, states=states)
         elif missing:
             self.add("alarms", "UNVERIFIED", f"not found: {', '.join(missing)}", required=False)
+        elif unevaluated:
+            self.add("alarms", "UNVERIFIED",
+                     f"INSUFFICIENT_DATA (not yet evaluated, or no data with treat_missing_data=missing): "
+                     f"{', '.join(unevaluated)}",
+                     required=False, states=states)
         else:
             detail = ", ".join(f"{n}={s}" for n, s in sorted(states.items()))
             if expected:

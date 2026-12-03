@@ -39,6 +39,8 @@ resource "aws_connect_contact_flow_module" "verification" {
 
 The console adds the permission when you add a function there. Terraform does not, so both resources are needed.
 
+When the platform team owns the VPC, ask them to publish the subnet and security group ids (SSM parameters, or tags a `data` source can select on) and read them at plan time, so no id lives in tfvars. Copying `vpc_config` from one of their functions with `data "aws_lambda_function"` works as a stopgap, but it ties your plan to a function you do not own: when they rename or delete it, your plan fails.
+
 In the flow block, set `ResponseValidation = { ResponseType = "STRING_MAP" }` for a status reply, and `InvocationTimeLimitSeconds` to the value you sized the function against.
 
 ## Timeouts
@@ -75,6 +77,7 @@ Alarm on the failure status (database or runtime errors that the handler caught)
 - Give the function its own database user with only the grants it needs, its own secret, and its own execution role. A role or credential borrowed from another application gives this function that application's access.
 - Verify TLS against the RDS CA bundle with `rejectUnauthorized: true`, and connect to the RDS endpoint name. A vanity CNAME fails the hostname check. Ship the CA bundle next to the bundled code.
 - Add an `error` listener to a `pg` pool. Without one, an idle connection that the server drops crashes the process.
+- **A pool built at INIT keeps the password it was built with.** After the secret rotates, every new connection from that pool fails to log in (`28P01` on PostgreSQL) until Lambda replaces the execution environment, which has no schedule. Either re-read the secret on a short TTL and rebuild the pool when it changes, or, cheaper, rebuild the pool and retry once when a query fails with an authentication error. Do not drop the pool on every invocation: the TLS handshake and login then count against the 8-second budget.
 
 ## Packaging
 
