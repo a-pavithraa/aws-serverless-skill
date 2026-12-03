@@ -67,3 +67,10 @@ Test the renderer with `terraform test`. It is pure logic, so a `run` block with
 ## Switching a flow to new content
 
 A new flow resource receives no traffic until the phone number, chat widget or queue points at it. Create the flow, test it on a test number (`aws_connect_phone_number_contact_flow_association`), then move the production number in a separate change. Moving the number is the release.
+
+- A `-target` on one flow also plans the queues it references and, through them, the hours of operation. One targeted apply reset a queue's hours from the console value to the tfvars value (observed 2026-09-18). Read the whole targeted plan, not only the flow.
+- When Connect rejects a flow with an `InvalidContactFlowException` that has no message, rerun with `TF_LOG=DEBUG`: the API response holds a `problems` array that names the block and the field.
+
+## Outbound flows
+
+- The built-in `Default outbound` whisper flow turns recording off and tells the caller the call is not recorded. For agent-dialled calls to be recorded, manage a whisper flow with the same recording and Contact Lens settings as inbound, every path ending in `End`, and set it on each queue through `outbound_caller_config`. Campaign-dialled calls skip the whisper; the campaign flow sets their recording.

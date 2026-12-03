@@ -44,13 +44,20 @@ resource "aws_iam_role" "github_actions" {
 | --- | --- |
 | Plan on pull requests (read-only) | `repo:ORG/REPO:pull_request` |
 | Plan prod, in a job with no `environment`, run from `master` | `repo:ORG/REPO:ref:refs/heads/master` |
+| Plan prod from a release tag | `repo:ORG/REPO:environment:prod-plan`. A tag push's own subject is `ref:refs/tags/v1.4.0`, different for every release, so give the plan job an environment with no reviewers whose deployment rule allows only `v*` tags |
 | Apply to prod | `repo:ORG/REPO:environment:prod` |
 
 Repositories created after 2026-07-15 use a default subject that also includes the owner and repository IDs. `gh api repos/ORG/REPO/actions/oidc/customization/sub` shows the repository's subject settings without running a job. Decode one token from the job to confirm its `sub` before you write the condition.
 
 An environment subject is only as strong as the environment's rules. Restrict its deployment branches, require reviewers, and add CODEOWNERS for `.github/workflows/**` and the Terraform roots, because a change to a workflow can request any role that the repository is trusted for.
 
-> *Source: [GitHub OIDC](https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/about-security-hardening-with-openid-connect) · verified 2026-11-16*
+Three GitHub behaviours that break a release workflow quietly:
+
+- A `push` trigger's `paths` filter applies to branch pushes only. Every tag push runs the workflow.
+- A moved tag deploys the image that was built from the commit it first pointed at, because the image tag is immutable and names the release. Add a tag ruleset for `v*` that blocks update and deletion, and fix a bad release with a new version. Check in the job that the tag is on the main branch (`git merge-base --is-ancestor HEAD origin/master`).
+- Pull requests from forks and from Dependabot get no OIDC token. Gate AWS jobs with `if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'`, or they fail at `configure-aws-credentials`.
+
+> *Sources: [GitHub OIDC](https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/about-security-hardening-with-openid-connect) · verified 2026-11-16; [Workflow syntax: `paths` filters](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#onpushpull_requestpull_request_targetpathspaths-ignore) · verified 2026-11-29*
 
 ### When a platform team owns the roles
 
@@ -396,7 +403,13 @@ Run every test that the infrastructure depends on in the same workflow: `terrafo
 
 - **Build each artifact once, in CI.** Tag the image with the commit SHA, and deploy that digest to every environment. Build Lambda zips in CI, before the plan. A zip built on a laptop and one built in CI have different hashes, so the plan shows a change whenever the builder changes.
 - **Promote from one main branch.** Merge, deploy to dev, then approve prod for the same commit and digest. With a `develop` to `master` model, prod runs a merge commit that dev never ran, and the image is usually rebuilt. If the team keeps two branches, still promote the digest and never rebuild on `master`.
-- **Prod in another account** needs the image there: a repository policy that lets the prod account pull, or ECR replication. The lifecycle policy must not expire an image that prod runs (`aws-ecs-fargate` → Images).
+- **Prod in another account, or another repository,** needs the image there: a repository policy that lets the prod account pull, or ECR replication, or a copy on promotion. For the copy, record the digest of `<dev repo>:<tag>` in the prod plan job and show it next to the plan; in the apply job run `skopeo copy --all --preserve-digests docker://<dev>@<digest> docker://<prod>:<tag>` only when the tag is absent, then read the digest back from prod and fail if it differs. The lifecycle policy must not expire an image that prod runs (`aws-ecs-fargate` → Images).
+- **Serialize from "read the running tag" to "rollout checked".** A pipeline that reuses the running image tag for infra-only changes reads that tag at the start. If an application deploy is still in progress, it reads the old tag and rolls the application back. Put the image job, the apply and the rollout check in one concurrency group with `cancel-in-progress: false`, and give each release its own group so a release waiting for prod approval does not block the main branch.
+
+## Running Terraform and push scripts on Windows
+
+- In PowerShell, quote `-flag=value` arguments (`"-var-file=env/dev.tfvars"`), or use `terraform --% plan ...`. Without that, the shell splits `-out=x.tfplan` at the dot and strips the quotes in `["ivr"]`.
+- Windows PowerShell 5.1 turns a native command's stderr into an exception, so an "is this tag in ECR" check that expects `ImageNotFoundException` throws instead of answering. Piping `aws ecr get-login-password` into `docker login` there corrupts the password, which shows as a `400 Bad Request` login or a `403` on a blob `HEAD`. Run push scripts in PowerShell 7 (`pwsh`), or run the login through `cmd /c` (observed 2026-11-22).
 
 ## Re-plan or apply a saved plan
 
@@ -407,7 +420,7 @@ Run every test that the infrastructure depends on in the same workflow: `terrafo
 
 - **Saved plan files hold every value in cleartext**, including values that the terminal output hides as sensitive. Keep them in encrypted S3 with a short expiry, or upload them with `retention-days: 1`. Do not keep them as long-lived artifacts.
 - **The plan role.** Anyone who can open a pull request runs code with it, through a provider or an `external` data source, and it can read the whole state. Give it read access only, trust it only for pull requests from this repository, and keep secrets out of state (`ephemeral`).
-- **Locking.** With `use_lockfile = true`, a plan writes `<key>.tflock`, so a read-only role fails to plan. Either grant `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on the lock key only, or run pull-request and drift plans with `-lock=false`. Applies always take the lock.
+- **Locking.** With `use_lockfile = true`, a plan writes `<key>.tflock`, so a read-only role fails to plan. Either grant `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on the lock key only, or run pull-request and drift plans with `-lock=false`. Applies always take the lock. When a platform team writes the state grant, ask for the key prefix (`<root>/<env>/*`), not the exact key, so it covers the `.tflock` object.
 
 > *Sources: [`terraform plan -out`](https://developer.hashicorp.com/terraform/cli/commands/plan) · verified 2026-11-16; [S3 backend permissions](https://developer.hashicorp.com/terraform/language/backend/s3) · verified 2026-11-16*
 

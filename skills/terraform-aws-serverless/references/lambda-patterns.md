@@ -35,6 +35,8 @@ Cold start latency = the INIT phase. AWS breaks it into four sequential steps ([
 
 Cold start happens once **per concurrent execution slot**, not once globally. 100 simultaneous requests = up to 100 cold starts. Functions are terminated after ~45–60 minutes idle (can be earlier under resource pressure) — don't build logic that assumes a specific idle duration.
 
+The reverse also holds: a busy environment can live for hours, so anything built at INIT keeps the values it was built with. A database pool built with a secret keeps the old password after rotation and fails every new login until the environment is replaced. See `aws-connect` → `references/lambda-in-flows.md` (Databases) for the fix.
+
 ### Cold Start Mitigation
 
 **Pre-warming** — only effective at very low concurrency; useless during burst traffic since warm instances are immediately outnumbered. Not a real mitigation strategy.
@@ -62,11 +64,11 @@ Key characteristics:
 - **Java (JVM)**: Needs 1–3k warm invocations for C1 JIT; use SnapStart instead of trying to optimize JVM cold start manually
 - **GraalVM native**: Stable warm performance comparable to Go; needs 256 MB+; perform worse on arm64 unless rebuilt for that target
 
-### SnapStart (Java 11+, Python 3.12+, .NET 8+)
+### SnapStart (Java 11+, Python 3.12+, .NET 8+, zip or container image)
 
-> *Source: [AWS Lambda SnapStart](https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html) · verified 2026-02-19*
+> *Source: [AWS Lambda SnapStart](https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html) · verified 2026-11-29*
 
-Snapshots the fully initialized execution environment after the init phase and restores it on cold start. Cuts Java cold start from 3–10 s to typically under 1 s — without provisioned concurrency costs.
+Snapshots the fully initialized execution environment after the init phase and restores it on cold start. Cuts Java cold start from 3–10 s to typically under 1 s. Java has no SnapStart charge; Python, .NET and container images pay for the cached snapshot per published version and per restore, so delete versions you no longer invoke.
 
 ```hcl
 resource "aws_lambda_function" "api" {
@@ -89,7 +91,7 @@ resource "aws_lambda_alias" "live" {
 
 **Caveats that cause subtle bugs:**
 - Init code must not seed randomness or capture wall-clock time — the snapshot is replayed across many instances, so `new Random()` in a static initializer produces the same seed on every restore. Initialize random sources lazily inside the handler instead.
-- Cannot combine with `provisioned_concurrent_executions` — they're mutually exclusive
+- Cannot combine with `provisioned_concurrent_executions` — they're mutually exclusive. Also incompatible with EFS, S3 Files and ephemeral storage above 512 MB
 - Event source mappings and API Gateway integrations must target the alias ARN, not the function ARN — `$LATEST` bypasses the snapshot
 
 ---
@@ -141,7 +143,7 @@ resource "aws_lambda_function" "api" {
 | Service | Max Timeout |
 |---------|-------------|
 | API Gateway integration | 29 seconds (hard limit) |
-| Lambda maximum | 15 minutes |
+| Lambda maximum | 30 minutes (since Nov 2026; 90 minutes for async and ESM invocations on Managed Instances) |
 | EventBridge API Destinations | 5 seconds |
 | Step Functions external endpoint | 1 minute |
 
@@ -278,6 +280,10 @@ resource "aws_lambda_provisioned_concurrency_config" "critical" {
   # Costs ~$111/month for 10GB memory
 }
 ```
+
+Run `aws lambda get-account-settings` before you reserve anything. The documented default of 1,000 applies to established accounts; new accounts start with a reduced quota, and Lambda always keeps 100 units unreserved, so `reserved_concurrent_executions = 100` on a fresh account fails the apply. Request the increase first, and expect it to take days.
+
+> *Source: [Lambda concurrency quotas](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html) · verified 2026-11-29*
 
 ### Scheduled Provisioned Concurrency for Predictable Peaks
 

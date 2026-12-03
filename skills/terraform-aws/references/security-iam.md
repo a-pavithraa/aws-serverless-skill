@@ -313,3 +313,53 @@ statement {
 ```
 
 > These are the exact three actions in the `AWSLambdaSQSQueueExecutionRole` AWS managed policy (verified from AWS managed policy reference). The managed policy scopes to `*` — always replace with the specific queue ARN in custom policies.
+
+---
+
+## Finding Out What a Principal May Do
+
+Platform teams often own IAM, and a developer's user often cannot read its own policies (`iam:ListAttachedUserPolicies` and `iam:SimulatePrincipalPolicy` both denied). Test the permission instead of guessing:
+
+- **Call the API with a resource that does not exist.** `AccessDenied` means no permission. `ResourceNotFoundException` or `ValidationException` means the permission check passed and only the resource is wrong. A grant conditioned on resource tags cannot be evaluated against a resource that does not exist, so this does not prove a tag-scoped permission.
+- **Probe only write actions that need an existing resource.** `Update*`, `Delete*`, `Associate*` and similar calls on a made-up id (a contact flow, a queue) fail after the permission check, so nothing changes. **Never probe `Put*` or `Create*`**: on a name that does not exist they create the resource (`events:PutRule` creates a rule, `s3:PutObject` writes an object), and on a name that exists they overwrite it. Never probe a write with a real target on a shared account.
+- **The policy simulator is not the final answer.** It needs `iam:SimulatePrincipalPolicy`, and it does not evaluate SCPs or resource policies. A real call with the principal's own credentials does.
+- **Your credentials prove nothing about the deployed role.** A developer user is usually broader than the ECS task role or Lambda execution role. Test against the role, or list each action next to the root for the platform team to grant.
+
+```bash
+aws sts get-caller-identity   # for an assumed role, pass the role ARN, not the session ARN, to the simulator
+aws events list-targets-by-rule --rule zz-permission-probe-nonexistent   # ResourceNotFound = allowed
+```
+
+## Actions Without Resource ARNs
+
+Some actions take only `Resource = "*"`. Scope them with a condition key, and check that the value matches what the code actually sends:
+
+```hcl
+statement {
+  actions   = ["cloudwatch:PutMetricData"]
+  resources = ["*"]
+  condition {
+    test     = "StringEquals"
+    variable = "cloudwatch:namespace"
+    values   = ["MyApp/${var.environment}"] # must equal the namespace the metrics library publishes to
+  }
+}
+```
+
+A policy scoped to a different namespace denies every publish. Check the application log for the `AccessDenied` after the first deploy.
+
+`iam:PassRole` is the other common one. Scope it to the role ARNs and to the service that may receive them, so a deployer that may pass the ECS execution role cannot hand it to a Lambda function or an EC2 instance:
+
+```hcl
+statement {
+  actions   = ["iam:PassRole"]
+  resources = [local.execution_role_arn, local.task_role_arn]
+  condition {
+    test     = "StringEquals"
+    variable = "iam:PassedToService"
+    values   = ["ecs-tasks.amazonaws.com"] # lambda.amazonaws.com for a Lambda root
+  }
+}
+```
+
+> *Sources: [CloudWatch namespace condition keys](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/iam-cw-condition-keys-namespace.html) · verified 2026-11-28; [`iam:PassedToService`](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_iam-condition-keys.html) · verified 2026-11-29*

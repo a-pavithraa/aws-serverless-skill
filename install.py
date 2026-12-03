@@ -76,6 +76,11 @@ def install_for_claude(source):
 def install_for_codex():
     target = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "skills"
     lines = []
+    listed_names = {Path(listed).name for plugin in manifest()["plugins"] for listed in plugin["skills"]}
+    for unlisted in sorted(target.glob(f"*/{MARKER}")):
+        if unlisted.parent.name not in listed_names:
+            shutil.rmtree(unlisted.parent)
+            lines.append(f"removed  {unlisted.parent.name}: no longer in this repository")
     for plugin in manifest()["plugins"]:
         for listed in plugin["skills"]:
             folder = (HERE / listed).resolve()

@@ -55,9 +55,9 @@ Custom Checkov checks exist only where no upstream check covers the requirement:
 
 Guidance for Terraform on AWS: module layout, state, IAM, KMS, secrets and CI pipelines.
 
-### `aws-serverless`
+### `terraform-aws-serverless`
 
-Guidance for Lambda, API Gateway, SQS, SNS, EventBridge and Step Functions: cold starts and INIT billing, concurrency, runtimes, Powertools and tracing, alarms and payload limits.
+Guidance for Lambda, API Gateway, SQS, SNS, EventBridge and Step Functions in Terraform: layers and packaging, log levels, Powertools and tracing, alarms, SQS visibility timeouts and DLQs, concurrency quotas and payload limits. Choosing the compute or orchestration (Web Functions, Managed Instances, MicroVMs, Durable Functions or Step Functions) is left to AWS's own `aws-serverless` skill, from the AWS MCP server or AWS's skills repository; install it alongside this one. Without it, the skill falls back to a short decision page that is updated less often. Renamed from `aws-serverless` to avoid sharing that skill's name.
 
 ### `aws-dynamodb`
 
