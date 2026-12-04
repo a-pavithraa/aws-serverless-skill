@@ -1,0 +1,350 @@
+{
+ "applyable": true,
+ "complete": true,
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "expressions": {
+     "region": {
+      "constant_value": "us-west-2"
+     }
+    },
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws"
+   }
+  },
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_cloudwatch_metric_alarm.errors",
+     "expressions": {
+      "alarm_actions": {
+       "references": [
+        "aws_sns_topic.alarms.arn",
+        "aws_sns_topic.alarms"
+       ]
+      },
+      "alarm_name": {
+       "constant_value": "errors"
+      },
+      "comparison_operator": {
+       "constant_value": "GreaterThanThreshold"
+      },
+      "evaluation_periods": {
+       "constant_value": 1
+      },
+      "metric_name": {
+       "constant_value": "Errors"
+      },
+      "namespace": {
+       "constant_value": "AWS/Lambda"
+      },
+      "period": {
+       "constant_value": 60
+      },
+      "statistic": {
+       "constant_value": "Sum"
+      },
+      "threshold": {
+       "constant_value": 0
+      }
+     },
+     "mode": "managed",
+     "name": "errors",
+     "provider_config_key": "aws",
+     "schema_version": 1,
+     "type": "aws_cloudwatch_metric_alarm"
+    },
+    {
+     "address": "aws_sns_topic.alarms",
+     "expressions": {
+      "kms_master_key_id": {
+       "constant_value": "alias/custom"
+      },
+      "name": {
+       "constant_value": "alarms"
+      }
+     },
+     "mode": "managed",
+     "name": "alarms",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_sns_topic"
+    },
+    {
+     "address": "aws_sns_topic_subscription.alarm_email",
+     "count_expression": {
+      "references": [
+       "var.alarm_email"
+      ]
+     },
+     "expressions": {
+      "endpoint": {
+       "references": [
+        "var.alarm_email"
+       ]
+      },
+      "protocol": {
+       "constant_value": "email"
+      },
+      "topic_arn": {
+       "references": [
+        "aws_sns_topic.alarms.arn",
+        "aws_sns_topic.alarms"
+       ]
+      }
+     },
+     "mode": "managed",
+     "name": "alarm_email",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_sns_topic_subscription"
+    }
+   ],
+   "variables": {
+    "alarm_email": {
+     "default": ""
+    }
+   }
+  }
+ },
+ "errored": false,
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_cloudwatch_metric_alarm.errors",
+     "identity": {
+      "account_id": null,
+      "alarm_name": null,
+      "region": null
+     },
+     "identity_schema_version": 0,
+     "mode": "managed",
+     "name": "errors",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "sensitive_values": {
+      "alarm_actions": [],
+      "evaluation_criteria": [],
+      "evaluation_window": [],
+      "metric_query": [],
+      "tags_all": {},
+      "warm_up_configuration": []
+     },
+     "type": "aws_cloudwatch_metric_alarm",
+     "values": {
+      "actions_enabled": true,
+      "alarm_description": null,
+      "alarm_name": "errors",
+      "comparison_operator": "GreaterThanThreshold",
+      "datapoints_to_alarm": null,
+      "dimensions": null,
+      "evaluation_criteria": [],
+      "evaluation_interval": null,
+      "evaluation_periods": 1,
+      "evaluation_window": [],
+      "extended_statistic": null,
+      "insufficient_data_actions": null,
+      "metric_name": "Errors",
+      "metric_query": [],
+      "namespace": "AWS/Lambda",
+      "ok_actions": null,
+      "period": 60,
+      "region": "us-west-2",
+      "statistic": "Sum",
+      "tags": null,
+      "threshold": 0,
+      "threshold_metric_id": null,
+      "treat_missing_data": "missing",
+      "unit": null,
+      "warm_up_configuration": []
+     }
+    },
+    {
+     "address": "aws_sns_topic.alarms",
+     "identity": {
+      "arn": null
+     },
+     "identity_schema_version": 0,
+     "mode": "managed",
+     "name": "alarms",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {
+      "tags_all": {}
+     },
+     "type": "aws_sns_topic",
+     "values": {
+      "application_failure_feedback_role_arn": null,
+      "application_success_feedback_role_arn": null,
+      "application_success_feedback_sample_rate": null,
+      "archive_policy": null,
+      "content_based_deduplication": false,
+      "delivery_policy": null,
+      "display_name": null,
+      "fifo_topic": false,
+      "firehose_failure_feedback_role_arn": null,
+      "firehose_success_feedback_role_arn": null,
+      "firehose_success_feedback_sample_rate": null,
+      "http_failure_feedback_role_arn": null,
+      "http_success_feedback_role_arn": null,
+      "http_success_feedback_sample_rate": null,
+      "kms_master_key_id": "alias/custom",
+      "lambda_failure_feedback_role_arn": null,
+      "lambda_success_feedback_role_arn": null,
+      "lambda_success_feedback_sample_rate": null,
+      "name": "alarms",
+      "region": "us-west-2",
+      "sqs_failure_feedback_role_arn": null,
+      "sqs_success_feedback_role_arn": null,
+      "sqs_success_feedback_sample_rate": null,
+      "tags": null
+     }
+    }
+   ]
+  }
+ },
+ "relevant_attributes": [
+  {
+   "attribute": [
+    "arn"
+   ],
+   "resource": "aws_sns_topic.alarms"
+  }
+ ],
+ "resource_changes": [
+  {
+   "address": "aws_cloudwatch_metric_alarm.errors",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "after": {
+     "actions_enabled": true,
+     "alarm_description": null,
+     "alarm_name": "errors",
+     "comparison_operator": "GreaterThanThreshold",
+     "datapoints_to_alarm": null,
+     "dimensions": null,
+     "evaluation_criteria": [],
+     "evaluation_interval": null,
+     "evaluation_periods": 1,
+     "evaluation_window": [],
+     "extended_statistic": null,
+     "insufficient_data_actions": null,
+     "metric_name": "Errors",
+     "metric_query": [],
+     "namespace": "AWS/Lambda",
+     "ok_actions": null,
+     "period": 60,
+     "region": "us-west-2",
+     "statistic": "Sum",
+     "tags": null,
+     "threshold": 0,
+     "threshold_metric_id": null,
+     "treat_missing_data": "missing",
+     "unit": null,
+     "warm_up_configuration": []
+    },
+    "after_identity": {
+     "account_id": null,
+     "alarm_name": null,
+     "region": null
+    },
+    "after_sensitive": {
+     "alarm_actions": [],
+     "evaluation_criteria": [],
+     "evaluation_window": [],
+     "metric_query": [],
+     "tags_all": {},
+     "warm_up_configuration": []
+    },
+    "after_unknown": {
+     "alarm_actions": true,
+     "arn": true,
+     "evaluate_low_sample_count_percentiles": true,
+     "evaluation_criteria": [],
+     "evaluation_window": [],
+     "id": true,
+     "metric_query": [],
+     "tags_all": true,
+     "warm_up_configuration": []
+    },
+    "before": null,
+    "before_sensitive": false
+   },
+   "mode": "managed",
+   "name": "errors",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_cloudwatch_metric_alarm"
+  },
+  {
+   "address": "aws_sns_topic.alarms",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "after": {
+     "application_failure_feedback_role_arn": null,
+     "application_success_feedback_role_arn": null,
+     "application_success_feedback_sample_rate": null,
+     "archive_policy": null,
+     "content_based_deduplication": false,
+     "delivery_policy": null,
+     "display_name": null,
+     "fifo_topic": false,
+     "firehose_failure_feedback_role_arn": null,
+     "firehose_success_feedback_role_arn": null,
+     "firehose_success_feedback_sample_rate": null,
+     "http_failure_feedback_role_arn": null,
+     "http_success_feedback_role_arn": null,
+     "http_success_feedback_sample_rate": null,
+     "kms_master_key_id": "alias/custom",
+     "lambda_failure_feedback_role_arn": null,
+     "lambda_success_feedback_role_arn": null,
+     "lambda_success_feedback_sample_rate": null,
+     "name": "alarms",
+     "region": "us-west-2",
+     "sqs_failure_feedback_role_arn": null,
+     "sqs_success_feedback_role_arn": null,
+     "sqs_success_feedback_sample_rate": null,
+     "tags": null
+    },
+    "after_identity": {
+     "arn": null
+    },
+    "after_sensitive": {
+     "tags_all": {}
+    },
+    "after_unknown": {
+     "arn": true,
+     "beginning_archive_time": true,
+     "fifo_throughput_scope": true,
+     "id": true,
+     "maximum_message_size": true,
+     "name_prefix": true,
+     "owner": true,
+     "policy": true,
+     "signature_version": true,
+     "tags_all": true,
+     "tracing_config": true
+    },
+    "before": null,
+    "before_sensitive": false
+   },
+   "mode": "managed",
+   "name": "alarms",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_sns_topic"
+  }
+ ],
+ "terraform_version": "1.14.4",
+ "timestamp": "2026-12-04T01:58:36Z",
+ "variables": {
+  "alarm_email": {
+   "value": ""
+  }
+ }
+}

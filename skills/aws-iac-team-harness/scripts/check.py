@@ -254,7 +254,8 @@ class Checker:
         results = []
         for var_file in var_files:
             check_id_root = f"{name} [{var_file.stem}]"
-            command = [checkov, "-d", str(root), "--framework", "terraform", "--skip-download", "--quiet",
+            # not --quiet: it drops skipped checks, and a skip without a reason must fail
+            command = [checkov, "-d", str(root), "--framework", "terraform", "--skip-download",
                        "-o", "json", "--skip-path", ".terraform",
                        "--external-checks-dir", str(self.harness_dir / "checkov"),
                        "--var-file", str(var_file)]
@@ -289,6 +290,15 @@ class Checker:
             "lines": f.get("file_line_range"),
             "fix": FIXES.get(f["check_id"]) or f.get("guideline") or f["check_name"],
         } for f in failed]
+        findings += [{
+            "id": f["check_id"],
+            "name": f"{f['check_name']} (skipped without a reason)",
+            "resource": f["resource"],
+            "file": (root / f["file_path"].lstrip("/\\")).relative_to(self.project).as_posix(),
+            "lines": f.get("file_line_range"),
+            "fix": f"say why after the ID, as #checkov:skip={f['check_id']}: <reason, ticket>; the skip is reviewed like code",
+        } for f in report.get("results", {}).get("skipped_checks", [])
+            if (f.get("check_result", {}).get("suppress_comment") or "").strip() in ("", "No comment provided")]
         if findings:
             return CheckResult("checkov", name, "FAIL", f"{len(findings)} failed check(s)", "see each finding's fix",
                                findings)

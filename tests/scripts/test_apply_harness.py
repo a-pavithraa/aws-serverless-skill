@@ -21,7 +21,7 @@ OWNED = ["harness/check.py", "harness/baseline.py", "harness/plan_summary.py", "
          "harness/verify_deployment.py", "harness/.tflint.hcl",
          "harness/checkov/HARNESS_AWS_1.yaml", "harness/checkov/HARNESS_AWS_2.yaml",
          "harness/checkov/HARNESS_AWS_3.yaml", "harness/checkov/HARNESS_AWS_4.yaml",
-         "harness/checkov/HARNESS_AWS_5.yaml"]
+         "harness/checkov/HARNESS_AWS_5.yaml", "harness/checkov/HARNESS_AWS_6.yaml"]
 
 
 def snapshot(root: Path):

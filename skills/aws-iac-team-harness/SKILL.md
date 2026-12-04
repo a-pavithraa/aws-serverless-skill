@@ -56,7 +56,7 @@ Some findings are wrong for the code. For example, tflint reports a data source 
 data "aws_subnet" "private" {
 ```
 
-The general form is `# tflint-ignore: <rule>`; for Checkov, `#checkov:skip=<ID>: <reason>` inside the resource, or an entry in `.checkov.yaml` for a rule that does not apply to the whole project. Name one rule, never `all`, and review the line like code.
+The general form is `# tflint-ignore: <rule>`; for Checkov, `#checkov:skip=<ID>: <reason>` inside the resource, or an entry in `.checkov.yaml` for a rule that does not apply to the whole project. Name one rule, never `all`, and review the line like code. `check` fails a `#checkov:skip` with no reason after the ID: a skip is how a failing check quietly passes, so it has to say why.
 
 ## Verify a deployment
 
