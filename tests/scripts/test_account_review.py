@@ -4,6 +4,8 @@ tests/fixtures/account-review/snapshots, collected from the planted fixture (san
 import copy
 import json
 import random
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -158,7 +160,7 @@ class RecencyTest(unittest.TestCase):
         self.assertEqual((2, 2), (failing["LAMBDA_ERRORS"]["tier"], failing["LAMBDA_NOT_OBSERVED"]["tier"]))
         self.assertIn("last 2026-10-01 (64 day(s) before the snapshot)", failing["LAMBDA_ERRORS"]["detail"])
         page = render.page(report)
-        self.assertIn("failed earlier in that window (most recently 2026-10-01) and still have no alarm", page)
+        self.assertIn("failed earlier in that window (most recently 2026-10-01) and still has no alarm", page)
 
 
 class Ec2Test(unittest.TestCase):
@@ -185,14 +187,264 @@ class LoadBalancerTest(unittest.TestCase):
     def test_empty_is_waste_and_unhealthy_targets_are_an_incident(self):
         empty = {f["rule"]: f for f in review.build(snapshot("admin"))["findings"] if f["name"] == "arv-lb-empty"}
         self.assertEqual((5, 16.43), (empty["ELB_NO_TARGETS"]["tier"], empty["ELB_NO_TARGETS"]["monthly"]))
+        self.assertIn("find what calls it before deleting", empty["ELB_NO_TARGETS"]["detail"])  # the planted curl
         data = snapshot("admin")
         for call in data["calls"]:
             if call["operation"] == "describe_target_health":
                 call["pages"] = [{"TargetHealthDescriptions": [{"Target": {"Id": "i-0abc", "Port": 80},
                                                                 "TargetHealth": {"State": "unhealthy"}}]}]
-        [failing] = [f for f in review.build(data)["findings"] if f["name"] == "arv-lb-empty"]
-        self.assertEqual(("ELB_NO_HEALTHY_TARGET", 1), (failing["rule"], failing["tier"]))
+        found = {f["rule"]: f for f in review.build(data)["findings"] if f["name"] == "arv-lb-empty"}
+        self.assertEqual({"ELB_NO_HEALTHY_TARGET", "ELB_NOT_OBSERVED"}, set(found))  # it has traffic and no error alarm
+        failing = found["ELB_NO_HEALTHY_TARGET"]
+        self.assertEqual(1, failing["tier"])
         self.assertIn("1 target(s), none healthy (unhealthy)", failing["detail"])
+
+
+class DeliveryTest(unittest.TestCase):
+    """A confirmed subscriber is a route; only the topic's delivery metrics show a message left AWS."""
+
+    @staticmethod
+    def without_sns(data):
+        """The fixture has real deliveries; each test sets its own."""
+        for call in data["calls"]:
+            if call["operation"] == "get_metric_data":
+                for page in call["pages"]:
+                    page["MetricDataResults"] = [r for r in page.get("MetricDataResults", []) if not r["Label"].startswith("AWS/SNS|")]
+        return data
+
+    def build(self, delivered, failed):
+        data = self.without_sns(snapshot("admin"))
+        call = next(c for c in data["calls"] if c["operation"] == "get_metric_data")
+        call["pages"].append({"MetricDataResults": [
+            {"Label": f"AWS/SNS|{metric}|Sum|arv-alerts", "Timestamps": ["2026-12-04T00:00:00Z"] if value else [],
+             "Values": [value] if value else []}
+            for metric, value in (("NumberOfNotificationsDelivered", delivered), ("NumberOfNotificationsFailed", failed))]})
+        return {f["rule"]: f for f in review.build(data)["findings"] if f["name"] == "arv-worker"}
+
+    def test_the_route_is_reported_with_what_the_topic_delivered(self):
+        self.assertIn("the topic delivered 2 notification(s) in the window", self.build(2, 0)["LAMBDA_ERRORS"]["detail"])
+        quiet = self.build(0, 0)["LAMBDA_ERRORS"]
+        self.assertEqual(3, quiet["tier"])
+        self.assertIn("no delivery from the topic in the window: check the alarm fired", quiet["detail"])
+
+    def test_deliveries_settle_a_route_whose_subscribers_cannot_be_read(self):
+        data = self.without_sns(deny(snapshot("admin"), "sns", "list_subscriptions_by_topic"))
+        call = next(c for c in data["calls"] if c["operation"] == "get_metric_data")
+        call["pages"].append({"MetricDataResults": [
+            {"Label": "AWS/SNS|NumberOfNotificationsDelivered|Sum|arv-alerts", "Timestamps": ["2026-12-04T00:00:00Z"], "Values": [5.0]},
+            {"Label": "AWS/SNS|NumberOfNotificationsFailed|Sum|arv-alerts", "Timestamps": [], "Values": []}]})
+        findings = review.build(data)["findings"]
+        worker = {f["rule"]: f for f in findings if f["name"] == "arv-worker"}
+        self.assertEqual(3, worker["LAMBDA_ERRORS"]["tier"])
+        self.assertIn("subscribers cannot be read, but the topic delivered 5 notification(s)", worker["LAMBDA_ERRORS"]["detail"])
+        topic = next(f for f in findings if f["rule"] == "ALARM_TOPIC_UNVERIFIED" and f["name"] == "arv-alerts")
+        self.assertIn("delivered 5 notification(s) in the window, so someone was subscribed", topic["detail"])
+
+    def test_a_topic_whose_deliveries_all_fail_reaches_nobody(self):
+        found = self.build(0, 3)
+        self.assertEqual(1, found["LAMBDA_ERRORS"]["tier"])
+        self.assertIn("deliveries in the window all failed", found["LAMBDA_NOT_OBSERVED"]["detail"])
+
+
+class ScopeTest(unittest.TestCase):
+    """A team names its product in words; the review finds it, scopes to it, and says what is missing around it."""
+
+    def test_find_turns_words_into_scopes(self):
+        for caller in ("admin", "client_shaped"):
+            with self.subTest(caller=caller):
+                rv = review.Review(review.Snapshot(snapshot(caller)))
+                found = review.find_scopes(rv, rv.workloads(), "arv desk")
+                self.assertEqual("tag:Project=arv-desk", found[0][0])
+                self.assertIn("arv-desk-legacy", found[-1][1])  # named like it, but nothing ties it to the product
+                self.assertEqual([], review.find_scopes(rv, rv.workloads(), "nothing like this"))
+
+    def test_a_tag_scope_takes_what_links_to_it_and_flags_it_untagged(self):
+        for caller in ("admin", "client_shaped"):
+            with self.subTest(caller=caller):
+                report = review.build(snapshot(caller), scope="tag:Project=arv-desk")
+                names = {f["name"] for f in report["findings"]}
+                self.assertNotIn("arv-desk-legacy", names)
+                self.assertFalse(names & {"arv-good", "arv-orders", "arv-worker"})
+                self.assertEqual({"arv-desk-jobs-dlq", "/aws/lambda/arv-desk-api"},
+                                 {f["name"] for f in report["findings"] if f["rule"] == "TAG_MISSING"})
+                self.assertIn(("dynamodb table", 1), report["scope"]["unreviewed"])
+                page = render.page(report)
+                self.assertIn("Scoped to tag Project=arv-desk", page)
+                self.assertIn("Tagged but not reviewed by this skill", page)
+
+    def test_monitoring_coverage_shows_each_missing_signal(self):
+        report = review.build(snapshot("admin"), scope="tag:Project=arv-desk")
+        rows = {r["name"]: {c[0]: c[1] for c in r["cells"]} for r in report["monitoring"]}
+        self.assertEqual("gap", rows["arv-desk-api"]["Failure alarm"])
+        self.assertEqual("gap", rows["arv-desk-api"]["Logs kept"])
+        self.assertEqual("gap", rows["arv-desk-jobs"]["Backlog alarm"])
+        self.assertEqual("ok", rows["arv-desk-jobs"]["Dead-letter queue"])
+        self.assertEqual("gap", rows["arv-desk-jobs"]["Its DLQ alarmed"])
+        self.assertNotIn("arv-desk-jobs-dlq", rows)  # a DLQ is a column of its queue, not a row
+        good = {r["name"]: r for r in review.build(snapshot("admin"))["monitoring"]}["arv-good"]
+        self.assertEqual({"ok"}, {c[1] for c in good["cells"]} - {"n/a"})
+        self.assertIn("Monitoring coverage", render.summary(report))
+
+    def test_by_tag_writes_one_report_per_team_and_an_index(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            index = Path(tmp) / "teams.html"
+            self.assertEqual(0, review.main([str(FIXTURE / "snapshots" / "admin.json"), "--by-tag", "Project",
+                                             "--html", str(index)]))
+            self.assertTrue((Path(tmp) / "teams-arv-desk.html").is_file())
+            self.assertIn("Scoped to tag Project=arv-desk", (Path(tmp) / "teams-arv-desk.md").read_text(encoding="utf-8"))
+            self.assertIn('href="teams-arv-desk.html"', index.read_text(encoding="utf-8"))
+
+    def test_denied_calls_become_the_access_to_ask_for(self):
+        self.assertEqual("elasticloadbalancing:DescribeTargetHealth", review.iam_action("elbv2", "describe_target_health"))
+        self.assertEqual("tag:GetResources", review.iam_action("resourcegroupstaggingapi", "get_resources"))
+        self.assertEqual("apigateway:GET", review.iam_action("apigatewayv2", "get_apis"))
+        policy = render.access_policy(review.build(snapshot("client_shaped")))
+        for action in ("sns:ListSubscriptionsByTopic", "cloudformation:DescribeStacks"):
+            self.assertIn(action, policy)
+        self.assertEqual("", render.access_policy(review.build(snapshot("admin"))))
+
+
+def metrics(data, results):
+    """Add metric results as one more get_metric_data call, as a later chunk would arrive."""
+    data["calls"].append({"service": "cloudwatch", "operation": "get_metric_data", "params": {"chunk": len(data["calls"])},
+                          "status": "ok", "pages": [{"MetricDataResults": results}]})
+    return data
+
+
+class EventBridgeConnectTest(unittest.TestCase):
+    INSTANCE = "arn:aws:connect:us-west-2:111122223333:instance/inst-1"
+
+    def test_a_rule_that_cannot_deliver_and_tells_nobody_is_at_risk(self):
+        data = metrics(snapshot("admin"), [
+            {"Label": "AWS/Events|Invocations|Sum|arv-cron", "Timestamps": ["2026-12-03T00:00:00Z"], "Values": [4.0]},
+            {"Label": "AWS/Events|FailedInvocations|Sum|arv-cron", "Timestamps": ["2026-12-03T00:00:00Z"], "Values": [4.0]}])
+        report = review.build(data)
+        cron = {f["rule"]: f for f in report["findings"] if f["type"] == "event_rule" and f["name"] == "arv-cron"}
+        self.assertEqual({"EVENTS_FAILED": 1, "EVENTS_NOT_OBSERVED": 1, "EVENTS_TARGET_NO_DLQ": 4},
+                         {rule: f["tier"] for rule, f in cron.items()})
+        self.assertIn("4 event(s) not delivered on 1 day(s)", cron["EVENTS_FAILED"]["detail"])
+        self.assertIn("FailedInvocations --dimensions Name=RuleName,Value=arv-cron", cron["EVENTS_NOT_OBSERVED"]["fix_command"])
+        row = next(r for r in report["monitoring"] if r["name"] == "arv-cron" and r["type"] == "event_rule")
+        self.assertEqual("at risk", row["grade"])
+
+    def test_a_dormant_rule_is_not_live_but_its_missing_dead_letter_queue_is_still_reported(self):
+        report = review.build(snapshot("admin"))
+        self.assertEqual({"EVENTS_TARGET_NO_DLQ"}, {f["rule"] for f in report["findings"] if f["name"] == "arv-cron"
+                                                    and f["type"] == "event_rule"})
+        self.assertFalse([r for r in report["monitoring"] if r["name"] == "arv-cron" and r["type"] == "event_rule"])
+
+    def connect(self, logs="false", alarm=False):
+        data = snapshot("admin")
+        data["calls"] += [
+            {"service": "connect", "operation": "list_instances", "params": {}, "status": "ok", "pages": [{"InstanceSummaryList": [
+                {"Id": "inst-1", "Arn": self.INSTANCE, "InstanceAlias": "arv-cc", "InstanceStatus": "ACTIVE"}]}]},
+            {"service": "connect", "operation": "list_instance_attributes", "params": {"InstanceId": "inst-1"}, "status": "ok",
+             "pages": [{"Attributes": [{"AttributeType": "CONTACTFLOW_LOGS", "Value": logs}]}]}]
+        label = "AWS/Connect|ContactFlowFatalErrors|Sum|inst-1"
+        metrics(data, [{"Label": "AWS/Connect|CallsPerInterval|Maximum|inst-1", "Timestamps": ["2026-12-02T00:00:00Z"], "Values": [1.0]},
+                       {"Label": label, "Timestamps": ["2026-12-02T00:00:00Z"], "Values": [1.0]},  # flow A
+                       {"Label": label, "Timestamps": ["2026-12-02T00:00:00Z"], "Values": [2.0]}])  # flow B, same day
+        if alarm:
+            alarms = next(c for c in data["calls"] if c["operation"] == "describe_alarms")
+            alarms["pages"][0]["MetricAlarms"].append({
+                "AlarmName": "cc-quota", "AlarmArn": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:cc-quota",
+                "MetricName": "CallsBreachingConcurrencyQuota", "Dimensions": [{"Name": "InstanceId", "Value": "inst-1"}],
+                "ActionsEnabled": True, "AlarmActions": ["arn:aws:lambda:us-west-2:111122223333:function:pager"]})
+        return review.build(data)
+
+    def test_a_contact_center_whose_flows_fail_unwatched(self):
+        report = self.connect()
+        found = {f["rule"]: f for f in report["findings"] if f["arn"] == self.INSTANCE}
+        self.assertEqual({"CONNECT_FAILURES": 1, "CONNECT_NOT_OBSERVED": 1, "CONNECT_FLOW_LOGS": 4},
+                         {rule: f["tier"] for rule, f in found.items()})
+        self.assertIn("3 ContactFlowFatalErrors on 1 day(s)", found["CONNECT_FAILURES"]["detail"])  # both flows counted
+        self.assertIn("--instance-id inst-1 --attribute-type CONTACTFLOW_LOGS --value true", found["CONNECT_FLOW_LOGS"]["fix_command"])
+        self.assertEqual("at risk", next(r["grade"] for r in report["monitoring"] if r["arn"] == self.INSTANCE))
+
+    def test_an_alarmed_contact_center_with_flow_logs_is_good(self):
+        report = self.connect(logs="true", alarm=True)
+        found = {f["rule"]: f for f in report["findings"] if f["arn"] == self.INSTANCE}
+        self.assertEqual({"CONNECT_FAILURES": 3}, {rule: f["tier"] for rule, f in found.items()})
+        self.assertEqual("good", next(r["grade"] for r in report["monitoring"] if r["arn"] == self.INSTANCE))
+        summary = render.summary(report, "")
+        self.assertIn("## Hygiene rating", summary)
+        self.assertIn("- Done well: failure alarm on 1 of 1 Connect instances", summary)
+
+
+class StandaloneSkillTest(unittest.TestCase):
+    def test_the_skill_runs_without_the_harness_beside_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = Path(tmp) / "aws-account-review"
+            shutil.copytree(SCRIPTS.parent, skill, ignore=shutil.ignore_patterns("__pycache__"))
+            run = [sys.executable, "-I", str(skill / "scripts" / "review.py"), str(FIXTURE / "snapshots" / "admin.json"),
+                   "--html", str(Path(tmp) / "r.html")]
+            done = subprocess.run(run, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+            self.assertEqual(0, done.returncode, done.stderr)
+            (Path(tmp) / "b.json").write_text(json.dumps({"findings": [{"id": "IDLE"}]}), encoding="utf-8")
+            done = subprocess.run(run + ["--baseline", str(Path(tmp) / "b.json")], capture_output=True, text=True,
+                                  stdin=subprocess.DEVNULL)
+            self.assertNotEqual(0, done.returncode)
+            self.assertIn("--baseline needs the aws-iac-team-harness skill", done.stderr)
+
+
+class SharedLoadBalancerTest(unittest.TestCase):
+    def test_a_scope_reaches_its_load_balancer_but_not_the_other_products_behind_it(self):
+        rv = review.Review(review.Snapshot(snapshot("admin")))
+        lb = next(a for a, r in rv.resources.items() if r["type"] == "load_balancer" and r["name"] == "arv-lb-idle")
+        mine, theirs, disk = (next(a for a, r in rv.resources.items() if r["name"] == n)
+                              for n in ("arv-desk-api", "arv-good", "arv-idle-volume"))
+        rv.edges += [(lb, mine, "routes to"), (lb, theirs, "routes to"), (disk, theirs, "attached to")]
+        members = review.reach_from(rv, {mine})
+        self.assertIn(lb, members)
+        self.assertNotIn(theirs, members)
+        self.assertNotIn(disk, members)
+
+
+class BriefTest(unittest.TestCase):
+    """The agent's reply, in the report the owner reads, under the same rules as notes."""
+
+    def brief(self, report, **change):
+        cite = next(f["id"] for f in report["findings"] if f["name"] == "arv-desk-jobs" and f["rule"] == "SQS_NOT_OBSERVED")
+        decision = {"title": "Nothing alerts when arv-desk-jobs backs up", "observed": "No backlog alarm (snapshot 2026-12-04).",
+                    "matters": "A stalled consumer goes unseen until messages expire.", "unknown": "Whether the team watches it another way.",
+                    "check": "aws cloudwatch describe-alarms --region us-west-2 --alarm-name-prefix arv-desk",
+                    "cites": [cite], "author": "claude-opus-5-5", **change}
+        return {"decisions": [decision], "question": {"text": "Who gets the call if arv-desk stops at 2 a.m.?", "author": "claude-opus-5-5"}}
+
+    def test_decisions_open_the_report_linked_to_their_evidence(self):
+        plain = review.build(snapshot("admin"), scope="tag:Project=arv-desk")
+        report = review.build(snapshot("admin"), scope="tag:Project=arv-desk", brief=self.brief(plain))
+        page = render.page(report)
+        self.assertLess(page.index("What the agent concluded"), page.index("Do these first"))
+        self.assertIn("Nothing alerts when arv-desk-jobs backs up", page)
+        self.assertIn("Who gets the call if arv-desk stops at 2 a.m.?", page)
+        self.assertIn("What the agent concluded", render.summary(report))
+        self.assertNotIn("What the agent concluded", render.page(plain))
+
+    def test_bad_decisions_are_refused(self):
+        plain = review.build(snapshot("admin"))
+        for change in ({"cites": ["IDLE arn:aws:lambda:us-west-2:111122223333:function:none"]},
+                       {"check": "aws sqs purge-queue --queue-url x"},
+                       {"check": "aws sqs list-queues; rm -rf ~"}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                review.build(snapshot("admin"), brief=self.brief(plain, **change))
+        four = self.brief(plain)
+        four["decisions"] *= 4
+        with self.assertRaises(ValueError):
+            review.build(snapshot("admin"), brief=four)
+
+
+class InvestigationRequestTest(unittest.TestCase):
+    def test_failures_carry_a_request_built_from_their_evidence(self):
+        report = review.build(snapshot("admin"))
+        errors = next(f for f in report["findings"] if f["rule"] == "LAMBDA_ERRORS" and f["name"] == "arv-worker")
+        text = render.investigation(errors, report["account"], report["region"], "2026-12-04")
+        for part in ("Investigate arv-worker (function)", errors["detail"], "did a retry finish the work?", errors["repro"]):
+            self.assertIn(part, text)
+        page = render.page(report)
+        failures = [f for f in report["findings"] if f["rule"] in render.QUESTIONS]
+        self.assertEqual(len(failures), page.count(">Copy investigation request</button>"))
+        self.assertIn("Investigation request: Investigate", render.summary(report))
 
 
 class NotesTest(unittest.TestCase):
@@ -255,7 +507,7 @@ class CostTest(unittest.TestCase):
         self.assertEqual([["AWS Lambda", [1.5, 2.25]]], cost["spend"]["rows"])
         self.assertEqual((["r2", "r1"], 33.25), ([r["id"] for r in cost["hub"]["recommendations"]], cost["hub"]["savings"]))
         self.assertEqual((5.0, 0.15), (cost["logs"]["never_gb"], cost["logs"]["never_usd"]))
-        retention = next(f for f in report["findings"] if f["rule"] == "LOG_RETENTION")
+        retention = next(f for f in report["findings"] if f["rule"] == "LOG_RETENTION" and f["name"].endswith("arv-no-retention"))
         self.assertIn("about $0.15 a month", retention["detail"])
         page = render.page(report)
         self.assertIn('<th class="num">$2.25</th>', page)  # the month's total; sub-cent services are left out
@@ -313,7 +565,7 @@ class DeterminismTest(unittest.TestCase):
             html, out = Path(tmp) / "r.html", Path(tmp) / "f.json"
             self.assertEqual(review.main([str(FIXTURE / "snapshots" / "admin.json"), "--html", str(html), "--json", str(out)]), 0)
             self.assertIn("Copy baseline", html.read_text(encoding="utf-8"))
-            self.assertEqual(len(json.loads(out.read_text(encoding="utf-8"))["findings"]), 26)
+            self.assertEqual(len(json.loads(out.read_text(encoding="utf-8"))["findings"]), 39)
 
 
 class BaselineTest(unittest.TestCase):

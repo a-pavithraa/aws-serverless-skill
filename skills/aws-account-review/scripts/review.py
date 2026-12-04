@@ -33,7 +33,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / "aws-iac-team-harness" / "scripts"))
 sys.path.insert(0, str(HERE))
-import baseline  # noqa: E402  reused unchanged from aws-iac-team-harness
+try:  # reused unchanged from aws-iac-team-harness; only --baseline needs it
+    import baseline  # noqa: E402
+except ImportError:
+    baseline = None
 import render  # noqa: E402
 
 RUNTIMES = json.loads((HERE.parent / "references" / "lambda-runtimes.json").read_text(encoding="utf-8"))
@@ -91,6 +94,10 @@ RULES = {
                 "", "", "Add a redrive policy to a DLQ, and alarm on the DLQ."),
     "DLQ_NOT_OBSERVED": ("Dead-letter queue: nobody is alerted", "Failed messages pile up unseen. Harness rule at runtime.",
                          "", "HARNESS_AWS_4", "Alarm on ApproximateNumberOfMessagesVisible > 0 with an action someone receives."),
+    "SQS_NOT_OBSERVED": ("Live queue: nobody is alerted when it backs up",
+                         "A stalled or slow consumer goes unseen until messages expire. AWS recommended alarms for SQS.",
+                         "", "", "Alarm on ApproximateAgeOfOldestMessage (or ApproximateNumberOfMessagesVisible) with an "
+                                 "action someone receives, at a threshold the team can act on."),
     "DLQ_HAS_MESSAGES": ("Dead-letter queue holds messages", "Work has already failed and is waiting.", "", "",
                          "Inspect the messages, fix the cause, redrive or discard."),
     "SQS_MESSAGE_AGE": ("Messages close to expiry", "Oldest message older than half the retention period: messages will be lost.",
@@ -112,9 +119,33 @@ RULES = {
                          "Application Auto Scaling, or delete it (delete-provisioned-concurrency-config)."),
     "ELB_NO_HEALTHY_TARGET": ("Load balancer: no registered target is healthy", "Requests get 502/503 errors.", "", "",
                               "Read the targets' health reasons and fix the target or its health check."),
+    "ELB_NOT_OBSERVED": ("Live load balancer: nobody is alerted on errors",
+                         "5xx responses and unhealthy targets go unseen. AWS recommended alarms for ELB.", "", "",
+                         "Alarm on HTTPCode_ELB_5XX_Count and UnHealthyHostCount (NLB: UnHealthyHostCount) with an action."),
     "ELB_NO_TARGETS": ("Load balancer with nothing behind it", "No target registered: it answers every request with 503 and "
                        "is billed by the hour. Usually an environment that was scaled down or abandoned.", "", "",
-                       "Confirm with the owner, then delete it, or register the targets it should serve."),
+                       "Confirm with the owner, then delete it, or register the targets it should serve. If it "
+                       "still receives requests, find what calls it first."),
+    "EVENTS_FAILED": ("Rule failed to deliver events", "EventBridge gave up on these events after retries: the target "
+                      "never ran for them.", "", "", "Read the rule's targets and their permissions; add a dead-letter "
+                      "queue to keep what fails."),
+    "EVENTS_NOT_OBSERVED": ("Live rule: nobody is alerted when delivery fails",
+                            "A target that stops accepting events (permissions, throttling, a deleted target) goes unseen.",
+                            "", "", "Alarm on FailedInvocations for the rule with an action someone receives."),
+    "EVENTS_TARGET_NO_DLQ": ("Rule target without dead-letter queue", "Events EventBridge cannot deliver are dropped "
+                             "after retries, with no copy to replay.", "", "",
+                             "Give each target a DeadLetterConfig (an SQS queue), and alarm on that queue."),
+    "CONNECT_FAILURES": ("Contact center rejected calls or a flow failed",
+                         "Callers were turned away (throttled or over the concurrent-call quota) or a flow hit a system error.",
+                         "", "", "Read which metric and day; raise the quota with AWS Support, or fix the failing flow."),
+    "CONNECT_NOT_OBSERVED": ("Live contact center: nobody is alerted",
+                             "Rejected calls and broken flows are noticed by callers first.", "", "",
+                             "Alarm on CallsBreachingConcurrencyQuota, ThrottledCalls and ContactFlowFatalErrors with an action."),
+    "CONNECT_FLOW_LOGS": ("Contact center without flow logs", "When a call goes wrong there is no record of the path it took "
+                          "through the flows.", "", "", "Turn on contact flow logs for the instance (CloudWatch Logs; cost "
+                          "per GB). Each flow also needs a Set logging behavior block."),
+    "TAG_MISSING": ("Linked to the scope, but untagged", "Tag-based reports, cost allocation and access policies miss it.",
+                    "", "", "Add the scope's tag, so the next scoped review and the bill find it without the link."),
     "IDLE": ("Idle", "No traffic in the window, no trigger, no stack, not AWS-created.", "", "",
              "Confirm with the owner, then delete (export data first)."),
 }
@@ -136,13 +167,46 @@ FIX_COMMANDS = {
         f"--metric-name ApproximateNumberOfMessagesVisible --dimensions Name=QueueName,Value={f['name']} --statistic Maximum "
         f"--period 300 --evaluation-periods 1 --threshold 0 --comparison-operator GreaterThanThreshold "
         f"--treat-missing-data notBreaching --alarm-actions {TOPIC}"),
+    "SQS_NOT_OBSERVED": lambda f, cli: (
+        f"aws cloudwatch put-metric-alarm {cli} --alarm-name {f['name']}-backlog --namespace AWS/SQS "
+        f"--metric-name ApproximateAgeOfOldestMessage --dimensions Name=QueueName,Value={f['name']} --statistic Maximum "
+        f"--period 300 --evaluation-periods 3 --threshold 900 --comparison-operator GreaterThanThreshold "
+        f"--treat-missing-data notBreaching --alarm-actions {TOPIC}"),
+    "ELB_NOT_OBSERVED": lambda f, cli: "" if ":loadbalancer/net/" in f["arn"] else (
+        f"aws cloudwatch put-metric-alarm {cli} --alarm-name {f['name']}-5xx --namespace AWS/ApplicationELB "
+        f"--metric-name HTTPCode_ELB_5XX_Count --dimensions Name=LoadBalancer,Value={f['arn'].split(':loadbalancer/', 1)[-1]} "
+        f"--statistic Sum --period 300 --evaluation-periods 1 --threshold 5 --comparison-operator GreaterThanThreshold "
+        f"--treat-missing-data notBreaching --alarm-actions {TOPIC}"),
+    "EVENTS_NOT_OBSERVED": lambda f, cli: (
+        f"aws cloudwatch put-metric-alarm {cli} --alarm-name {f['name']}-failed --namespace AWS/Events "
+        f"--metric-name FailedInvocations --dimensions Name=RuleName,Value={f['name']} --statistic Sum --period 300 "
+        f"--evaluation-periods 1 --threshold 0 --comparison-operator GreaterThanThreshold --treat-missing-data notBreaching "
+        f"--alarm-actions {TOPIC}"),
+    "CONNECT_NOT_OBSERVED": lambda f, cli: (
+        f"aws cloudwatch put-metric-alarm {cli} --alarm-name {f['name']}-over-quota --namespace AWS/Connect "
+        f"--metric-name CallsBreachingConcurrencyQuota --dimensions Name=InstanceId,Value={f['arn'].rsplit('/', 1)[-1]} "
+        f"Name=MetricGroup,Value=VoiceCalls --statistic Sum --period 300 --evaluation-periods 1 --threshold 0 "
+        f"--comparison-operator GreaterThanThreshold --treat-missing-data notBreaching --alarm-actions {TOPIC}"),
+    "CONNECT_FLOW_LOGS": lambda f, cli: (f"aws connect update-instance-attribute {cli} --instance-id {f['arn'].rsplit('/', 1)[-1]} "
+                                         "--attribute-type CONTACTFLOW_LOGS --value true"),
+    "TAG_MISSING": lambda f, cli: f"aws resourcegroupstaggingapi tag-resources {cli} --resource-arn-list {f['arn']} --tags \"{f['tag']}\"",
 }
+# Alarms that count as watching a queue's backlog or a load balancer's errors.
+BACKLOG_METRICS = ("ApproximateAgeOfOldestMessage", "ApproximateNumberOfMessagesVisible")
+ELB_METRICS = ("HTTPCode_ELB_5XX_Count", "HTTPCode_Target_5XX_Count", "UnHealthyHostCount", "HealthyHostCount")
+CONNECT_ALARM_METRICS = ("CallsBreachingConcurrencyQuota", "ThrottledCalls", "ContactFlowFatalErrors", "ContactFlowErrors",
+                         "ConcurrentCallsPercentage", "ConcurrentActiveChatsPercentage")
+CONNECT_FAILURE_METRICS = ("ThrottledCalls", "CallsBreachingConcurrencyQuota", "ContactFlowFatalErrors")
 # What each finding's sparkline shows: (namespace, metric, statistic) per resource type.
 SERIES = {"function": (("AWS/Lambda", "Invocations", "Sum"), ("AWS/Lambda", "Errors", "Sum")),
+          "event_rule": (("AWS/Events", "Invocations", "Sum"), ("AWS/Events", "FailedInvocations", "Sum")),
           "queue": (("AWS/SQS", "NumberOfMessagesSent", "Sum"), ("AWS/SQS", "ApproximateAgeOfOldestMessage", "Maximum"))}
 # Configuration findings never outrank failures and missing alarms, whatever state their resource is in.
 CONFIGURATION = {"LAMBDA_RUNTIME", "LAMBDA_TRACING", "LOG_RETENTION", "SQS_DLQ", "ECS_INSIGHTS", "ECS_NO_LOGS", "S3_LIFECYCLE",
-                 "LAMBDA_PC_UNUSED"}
+                 "LAMBDA_PC_UNUSED", "TAG_MISSING", "EVENTS_TARGET_NO_DLQ", "CONNECT_FLOW_LOGS"}
+# What went wrong, as opposed to what is missing: a resource with one of these and a missing alarm is at risk.
+FAILURE_RULES = {"LAMBDA_ERRORS", "LAMBDA_THROTTLES", "SQS_MESSAGE_AGE", "DLQ_HAS_MESSAGES", "ECS_UNSTABLE",
+                 "ELB_NO_HEALTHY_TARGET", "EVENTS_FAILED", "CONNECT_FAILURES"}
 CONSEQUENCES = {
     ("sns", "list_subscriptions_by_topic"): "Alarm chains end at the topic: whether anyone receives an alarm is UNVERIFIED.",
     ("sns", "list_topics"): "Alarm chains end at the topic: whether anyone receives an alarm is UNVERIFIED.",
@@ -164,8 +228,11 @@ CONSEQUENCES = {
     ("sqs", "list_queues"): "SQS not reviewed.",
     ("sqs", "get_queue_attributes"): "Queue redrive and depth unknown.",
     ("logs", "describe_log_groups"): "Log retention not reviewed.",
-    ("events", "list_rules"): "EventBridge triggers unknown: idle never claimed.",
-    ("events", "list_targets_by_rule"): "EventBridge targets unknown: idle never claimed.",
+    ("events", "list_rules"): "EventBridge rules not reviewed; their triggers unknown: idle never claimed.",
+    ("events", "list_targets_by_rule"): "EventBridge targets and their dead-letter queues unknown: idle never claimed.",
+    ("connect", "list_instances"): "Amazon Connect instances not reviewed.",
+    ("connect", "list_instance_attributes"): "Whether contact flow logs are on is unknown.",
+    ("cloudwatch", "list_metrics"): "Contact flow errors unknown.",
     ("scheduler", "list_schedules"): "Scheduler triggers unknown: idle never claimed.",
     ("pipes", "list_pipes"): "Pipes unknown: idle never claimed.",
     ("s3", "list_buckets"): "S3 not reviewed.",
@@ -365,6 +432,12 @@ class Review:
         for call in self.s.find("s3", "get_bucket_versioning"):
             name = call["params"]["Bucket"]
             self.add(f"arn:aws:s3:::{name}", "bucket", name, listed.get(name, {}), to_dt(listed.get(name, {}).get("CreationDate")))
+        for rule in self.s.items("events", "list_rules", "Rules"):
+            if not rule.get("ManagedBy"):  # created and kept by another AWS service
+                self.add(rule["Arn"], "event_rule", rule["Name"], rule)
+        for instance in self.s.items("connect", "list_instances", "InstanceSummaryList"):
+            self.add(instance["Arn"], "connect_instance", instance.get("InstanceAlias") or instance["Id"], instance,
+                     to_dt(instance.get("CreatedTime")))
         for cluster in self.s.items("ecs", "describe_clusters", "clusters"):
             self.add(cluster["clusterArn"], "cluster", cluster["clusterName"], cluster)
         for lb in self.s.items("elbv2", "describe_load_balancers", "LoadBalancers"):
@@ -449,10 +522,14 @@ class Review:
                 fn = self.arn_of("function", res["name"].removeprefix("/aws/lambda/"))
                 if fn:
                     self.edge(fn, res["arn"], "logs to")
+        rule_arns = {r["name"]: r["arn"] for r in self.resources.values() if r["type"] == "event_rule"}
         for call in self.s.find("events", "list_targets_by_rule"):
             rule = call["params"]["Rule"]
+            source = rule_arns.get(rule, f"rule:{rule}")
             for target in self.s.items("events", "list_targets_by_rule", "Targets", Rule=rule):
-                self.edge(f"rule:{rule}", self.by_arn(target["Arn"]) or target["Arn"], "triggers")
+                self.edge(source, self.by_arn(target["Arn"]) or target["Arn"], "triggers")
+                if target.get("DeadLetterConfig", {}).get("Arn"):
+                    self.edge(source, target["DeadLetterConfig"]["Arn"], "dead-letter")
         for schedule in self.s.items("scheduler", "list_schedules", "Schedules"):
             target = schedule.get("Target", {}).get("Arn")
             self.edge(f"schedule:{schedule['Name']}", self.by_arn(target) or target, "triggers")
@@ -586,17 +663,20 @@ class Review:
 
     def reach(self, matching, metric=None, traffic=None):
         """Does an alarm on this resource reach anyone? (True | False | None, why).
-        metric: only alarms watching it count. traffic: daily values, to catch alarms that never get data."""
+        metric: only alarms watching it (or one of a tuple of them) count. traffic: daily values, to catch alarms that
+        never get data."""
         if self.alarms is None:
             return None, "alarms could not be read"
+        wanted = {metric} if isinstance(metric, str) else set(metric or ())
         alarms = [a for a in self.alarms if matching(a["dims"])]
         if not alarms:
             return False, "no alarm"
-        if metric and not any(metric in a["watches"] for a in alarms):
-            return False, f"no alarm on {metric}; alarms watch {', '.join(sorted({m for a in alarms for m in a['watches']}))} only"
+        if wanted and not any(wanted & a["watches"] for a in alarms):
+            return False, (f"no alarm on {' or '.join(sorted(wanted))}; alarms watch "
+                           f"{', '.join(sorted({m for a in alarms for m in a['watches']}))} only")
         why, unknown = [], False
         for alarm in alarms:
-            if metric and metric not in alarm["watches"]:
+            if wanted and not wanted & alarm["watches"]:
                 continue
             silent = self.silent(alarm, traffic)
             if silent:
@@ -611,15 +691,48 @@ class Review:
                     return True, f"alarm {alarm['AlarmName']} acts on {action.split(':')[2]}"
                 subs = self.subscriptions.get(action)
                 if subs is None:
+                    # SNS delivers only to confirmed subscribers, so deliveries settle what the denied list cannot
+                    topic = action.rsplit(":", 1)[-1]
+                    delivered, failed = self.deliveries(topic)
+                    if delivered:
+                        return True, (f"alarm {alarm['AlarmName']} → {topic} (subscribers cannot be read, but the topic "
+                                      f"delivered {delivered:,.0f} notification(s) in the window, from any alarm)")
+                    if failed:
+                        why.append(f"alarm {alarm['AlarmName']} notifies {topic}, whose {failed:,.0f} deliveries in the "
+                                   "window all failed")
+                        continue
                     unknown = True
                     continue
                 confirmed = [s for s in subs if s.get("SubscriptionArn", "").startswith("arn:")]
                 if confirmed:
-                    return True, f"alarm {alarm['AlarmName']} → {action.rsplit(':', 1)[-1]} ({len(confirmed)} confirmed)"
+                    topic = action.rsplit(":", 1)[-1]
+                    delivered, failed = self.deliveries(topic)
+                    if failed and not delivered:
+                        why.append(f"alarm {alarm['AlarmName']} notifies {topic}, whose {failed:,.0f} deliveries in the window "
+                                   "all failed")
+                        continue
+                    seen = ("deliveries not read" if delivered is None else
+                            f"the topic delivered {delivered:,.0f} notification(s) in the window, from any alarm" if delivered else
+                            "no delivery from the topic in the window: check the alarm fired")
+                    return True, f"alarm {alarm['AlarmName']} → {topic} ({plural(len(confirmed), 'confirmed subscriber')}; {seen})"
                 why.append(f"alarm {alarm['AlarmName']} notifies {action.rsplit(':', 1)[-1]}, which has no confirmed subscriber")
         if unknown:
             return None, "alarm topic subscribers cannot be read"
         return False, "; ".join(why)
+
+    def deliveries(self, topic):
+        """(delivered, failed) by the topic over the window; (None, None) when not collected. A route is not a reader:
+        only deliveries show a message left AWS, and they count every alarm on the topic."""
+        label = f"AWS/SNS|NumberOfNotificationsDelivered|Sum|{topic}"
+        if self.metrics is None or label not in self.metrics:
+            return None, None
+        return sum(self.metrics[label]), sum(self.metric("AWS/SNS", "NumberOfNotificationsFailed", "Sum", topic) or [])
+
+    def async_sources(self, res):
+        return [e for e in self.inbound(res["arn"])
+                if any(p in e[2] for p in ASYNC_PRINCIPALS) or str(e[0]).startswith(("rule:", "schedule:"))
+                or self.resources.get(e[0], {}).get("type") == "event_rule"
+                or e[2] in ("subscription", "notifies")]
 
     def provisioned(self, res):
         """(qualifier, allocated, busiest day's utilisation or None if unknown, $ a month) per provisioned alias or version."""
@@ -723,9 +836,7 @@ class Review:
                 if ends <= self.s.today + timedelta(days=RUNTIME_NOTICE_DAYS):
                     verb = "deprecated" if ends <= self.s.today else "deprecates"
                     add("LAMBDA_RUNTIME", res, f"{runtime} {verb} {ends}", f"{cfg} --query Runtime")
-            async_sources = [e for e in self.inbound(res["arn"])
-                             if any(p in e[2] for p in ASYNC_PRINCIPALS) or str(e[0]).startswith(("rule:", "schedule:"))
-                             or e[2] in ("subscription", "notifies")]
+            async_sources = self.async_sources(res)
             has_failure_target = raw.get("DeadLetterConfig", {}).get("TargetArn") or any(
                 e[0] == res["arn"] and e[2] == "destination OnFailure" for e in self.edges)
             if async_sources and not has_failure_target:
@@ -734,7 +845,65 @@ class Review:
             if raw.get("TracingConfig", {}).get("Mode") != "Active":
                 add("LAMBDA_TRACING", res, "tracing mode PassThrough", f"{cfg} --query TracingConfig")
             last = max([d for d in bad_days] + [d for d, v in throttled.items() if v], default="")
-            state[res["arn"]] = {"live": live, "failing": failing, "now": self.recent(last), "observed": observed}
+            state[res["arn"]] = {"live": live, "failing": failing, "now": self.recent(last), "observed": observed,
+                                 "route": why if observed else ""}
+
+        for res in self.by_type("event_rule"):
+            raw, name = res["raw"], res["name"]
+            if raw.get("State") != "ENABLED":
+                state[res["arn"]] = {"live": False, "failing": False, "observed": None}
+                continue
+            invoked = self.metric("AWS/Events", "Invocations", "Sum", name)
+            live = None if invoked is None else sum(invoked) > 0
+            failed = self.daily("AWS/Events", "FailedInvocations", "Sum", name) or {}
+            bad = sorted(day for day, v in failed.items() if v)
+            if bad:
+                add("EVENTS_FAILED", res, f"{int(sum(failed.values()))} event(s) not delivered on {len(bad)} day(s), "
+                                          f"first {bad[0][:10]}, last {self.ago(bad[-1])}",
+                    self.stats_cmd("AWS/Events", "FailedInvocations", "Sum", "RuleName", name), days={d[:10] for d in bad})
+            observed, why = self.reach(lambda dims, n=name: ("RuleName", n) in dims, "FailedInvocations")
+            if live and observed is False:
+                add("EVENTS_NOT_OBSERVED", res, why, self.alarm_query(name))
+            targets = self.s.items("events", "list_targets_by_rule", "Targets", Rule=name)
+            bare = sorted(t["Id"] for t in targets if not t.get("DeadLetterConfig", {}).get("Arn"))
+            if bare:
+                add("EVENTS_TARGET_NO_DLQ", res, f"{plural(len(bare), 'target')} of {len(targets)} without one: {', '.join(bare[:5])}",
+                    f"aws events list-targets-by-rule {self.cli} --rule {name} --query \"Targets[].[Id,Arn,DeadLetterConfig.Arn]\"")
+            state[res["arn"]] = {"live": live, "failing": bool(bad), "now": bool(bad) and self.recent(bad[-1]),
+                                 "observed": observed, "route": why if observed else ""}
+
+        for res in self.by_type("connect_instance"):
+            raw, name, instance = res["raw"], res["name"], res["raw"]["Id"]
+            if raw.get("InstanceStatus") != "ACTIVE":
+                state[res["arn"]] = {"live": False, "failing": False, "observed": None}
+                continue
+            used = [self.metric("AWS/Connect", m, "Maximum", instance) for m in ("CallsPerInterval", "ConcurrentActiveChats")]
+            live = None if self.metrics is None else any(sum(u or []) > 0 for u in used)
+            by_day, totals = {}, {}
+            for metric in CONNECT_FAILURE_METRICS:
+                label = f"AWS/Connect|{metric}|Sum|{instance}"
+                for result in self.s.items("cloudwatch", "get_metric_data", "MetricDataResults"):
+                    if result["Label"] == label:  # flow errors come as one series per flow: add them up
+                        for day, value in zip(result.get("Timestamps", []), result.get("Values", [])):
+                            if value:
+                                by_day[day[:10]] = by_day.get(day[:10], 0) + value
+                                totals[metric] = totals.get(metric, 0) + value
+            if by_day:
+                days = sorted(by_day)
+                add("CONNECT_FAILURES", res, ", ".join(f"{int(n)} {m}" for m, n in sorted(totals.items()))
+                    + f" on {len(days)} day(s), first {days[0]}, last {self.ago(days[-1])}",
+                    self.stats_cmd("AWS/Connect", "CallsBreachingConcurrencyQuota", "Sum", "InstanceId", instance)
+                    .replace(f"Value={instance}", f"Value={instance} Name=MetricGroup,Value=VoiceCalls"), days=set(days))
+            observed, why = self.reach(lambda dims, i=instance: ("InstanceId", i) in dims, CONNECT_ALARM_METRICS)
+            if live and observed is False:
+                add("CONNECT_NOT_OBSERVED", res, why, self.alarm_query(instance))
+            status, page = self.s.page("connect", "list_instance_attributes", InstanceId=instance)
+            logs = {a.get("AttributeType"): a.get("Value") for a in page.get("Attributes", [])}.get("CONTACTFLOW_LOGS")
+            if status == "ok" and logs != "true":
+                add("CONNECT_FLOW_LOGS", res, f"CONTACTFLOW_LOGS is {logs or 'not set'}",
+                    f"aws connect describe-instance-attribute {self.cli} --instance-id {instance} --attribute-type CONTACTFLOW_LOGS")
+            state[res["arn"]] = {"live": live, "failing": bool(by_day), "now": bool(by_day) and self.recent(max(by_day)),
+                                 "observed": observed, "route": why if observed else ""}
 
         for res in self.by_type("queue"):
             raw, name = res["raw"], res["name"]
@@ -757,8 +926,12 @@ class Review:
                 if int(raw.get("ApproximateNumberOfMessages", 0)):
                     failing = now = True
                     add("DLQ_HAS_MESSAGES", res, f"{raw['ApproximateNumberOfMessages']} message(s) waiting", f"{attrs} ApproximateNumberOfMessages")
-            elif not raw.get("RedrivePolicy"):
-                add("SQS_DLQ", res, "no redrive policy", f"{attrs} RedrivePolicy")
+            else:
+                if not raw.get("RedrivePolicy"):
+                    add("SQS_DLQ", res, "no redrive policy", f"{attrs} RedrivePolicy")
+                observed, why = self.reach(lambda dims, n=name: ("QueueName", n) in dims, BACKLOG_METRICS)
+                if live and observed is False:
+                    add("SQS_NOT_OBSERVED", res, why, self.alarm_query(name))
             ages = self.daily("AWS/SQS", "ApproximateAgeOfOldestMessage", "Maximum", name) or {}
             peak_day, oldest = max(ages.items(), key=lambda kv: (kv[1], kv[0]), default=("", 0))
             retention = int(raw.get("MessageRetentionPeriod", 345600))
@@ -770,7 +943,8 @@ class Review:
                                             f"on {peak_day[:10]}{lost}; behind on {len(behind)} day(s), last {self.ago(behind[-1])}",
                     self.stats_cmd("AWS/SQS", "ApproximateAgeOfOldestMessage", "Maximum", "QueueName", name),
                     days={d[:10] for d, v in ages.items() if v > retention / 2})
-            state[res["arn"]] = {"live": live, "failing": failing, "now": now, "observed": observed}
+            state[res["arn"]] = {"live": live, "failing": failing, "now": now, "observed": observed,
+                                 "route": why if observed else ""}
 
         services_by_cluster = {}
         for res in self.by_type("service"):
@@ -799,7 +973,8 @@ class Review:
                 add("ECS_NO_LOGS", res, f"{definition.get('family')}: no log driver for {', '.join(unlogged)}",
                     f"aws ecs describe-task-definition {self.cli} --task-definition {raw.get('taskDefinition')} "
                     '--query "taskDefinition.containerDefinitions[].[name,logConfiguration.logDriver]"')
-            state[res["arn"]] = {"live": live, "failing": failing, "now": failing, "observed": observed}
+            state[res["arn"]] = {"live": live, "failing": failing, "now": failing, "observed": observed,
+                                 "route": why if observed else ""}
 
         for res in self.by_type("cluster"):
             services = services_by_cluster.get(res["arn"], [])
@@ -860,15 +1035,19 @@ class Review:
                 add("ELB_NO_HEALTHY_TARGET", res, f"{len(health)} target(s), none healthy ({', '.join(sorted(set(health)))})",
                     f"aws elbv2 describe-target-health {self.cli} --target-group-arn {groups[0]['TargetGroupArn']}")
             elif readable and not health:
-                answered = (f"{traffic / 1e6:,.1f} MB of requests answered with errors in {self.s.data.get('window_days', 90)} "
-                            "days; " if traffic else "")
+                answered = (f"still receives requests ({traffic / 1e6:,.1f} MB answered with errors in "
+                            f"{self.s.data.get('window_days', 90)} days): find what calls it before deleting; "
+                            if traffic else "")
                 add("ELB_NO_TARGETS", res, f"{plural(len(groups), 'target group')}, no target registered; {answered}"
                                            f"about ${LB_PRICE_MONTH:,.2f} a month",
                     f"aws elbv2 describe-target-groups {self.cli} --load-balancer-arn {res['arn']}", monthly=LB_PRICE_MONTH)
                 state[res["arn"]] = {"idle": True}
                 continue
-            observed, _ = self.reach(lambda dims, s=suffix: ("LoadBalancer", s) in dims)
-            state[res["arn"]] = {"live": bool(traffic), "failing": failing, "now": failing, "observed": observed}
+            observed, why = self.reach(lambda dims, s=suffix: ("LoadBalancer", s) in dims, ELB_METRICS)
+            if traffic and observed is False:
+                add("ELB_NOT_OBSERVED", res, why, self.alarm_query(suffix))
+            state[res["arn"]] = {"live": bool(traffic), "failing": failing, "now": failing, "observed": observed,
+                                 "route": why if observed else ""}
 
         stopped_before = self.s.collected_at - timedelta(days=STOPPED_DAYS)
         volumes = {r["raw"]["VolumeId"]: r["raw"] for r in self.by_type("volume")}
@@ -914,9 +1093,14 @@ class Review:
             if self.subscriptions.get(topic, None) is None:
                 res = self.resources.get(topic) or {"arn": topic, "type": "topic", "name": topic.rsplit(":", 1)[-1]}
                 users = sorted(a["AlarmName"] for a in self.alarms if topic in a.get("AlarmActions", []))
+                delivered, failed = self.deliveries(topic.rsplit(":", 1)[-1])
+                seen = ("" if delivered is None else
+                        f"; it delivered {delivered:,.0f} notification(s) in the window, so someone was subscribed" if delivered else
+                        f"; all {failed:,.0f} of its deliveries in the window failed" if failed else
+                        "; it delivered nothing in the window")
                 add("ALARM_TOPIC_UNVERIFIED", res, f"{len(users)} alarm(s) notify it: {', '.join(users[:5])}"
-                    + (" …" if len(users) > 5 else ""), f"aws sns list-subscriptions-by-topic {self.cli} --topic-arn {topic}",
-                    status="UNVERIFIED")
+                    + (" …" if len(users) > 5 else "") + seen,
+                    f"aws sns list-subscriptions-by-topic {self.cli} --topic-arn {topic}", status="UNVERIFIED")
         return findings, state
 
     def by_type(self, kind):
@@ -940,13 +1124,24 @@ def tier(finding, state):
     return 4
 
 
+IAM_PREFIX = {"elbv2": "elasticloadbalancing", "resourcegroupstaggingapi": "tag", "apigatewayv2": "apigateway"}
+
+
+def iam_action(service, operation):
+    """The IAM action behind a boto3 call: what to ask the account owner for when it is denied."""
+    if service.startswith("apigateway"):
+        return "apigateway:GET"  # API Gateway authorises reads by HTTP verb, not by operation
+    return f"{IAM_PREFIX.get(service, service)}:{''.join(part.title() for part in operation.split('_'))}"
+
+
 def coverage(snapshot):
     rows = {}
     for call in snapshot.calls:
         if call["status"] in ("denied", "error"):
             key = (call["service"], call["operation"])
             row = rows.setdefault(key, {"api": f"{key[0]}:{key[1]}", "status": call["status"], "code": call.get("code", ""),
-                                        "count": 0, "consequence": CONSEQUENCES.get(key, "Not reviewed.")})
+                                        "count": 0, "consequence": CONSEQUENCES.get(key, "Not reviewed."),
+                                        "action": iam_action(*key)})
             row["count"] += 1
     return [rows[k] for k in sorted(rows)]
 
@@ -1109,6 +1304,202 @@ def groups(review, labels, findings):
                                       -sum(g["by_tier"].values()), g["name"]))
 
 
+def squash(text):
+    return re.sub(r"[^a-z0-9]", "", str(text).lower())
+
+
+def resolve_scope(review, labels, spec):
+    """tag:KEY=VALUE, workload:NAME or stack:NAME -> (description, member ARNs, TAG_MISSING findings).
+    Members are what matches plus everything linked to it, because a team's DLQs, log groups and volumes are often
+    untagged; those carry a TAG_MISSING finding."""
+    kind, _, value = spec.partition(":")
+    tagged = set()
+    if kind == "tag":
+        key, _, wanted = value.partition("=")
+        if review.s.blind("resourcegroupstaggingapi", "get_resources"):
+            raise ValueError("tags cannot be read with this caller (tag:GetResources denied): scope by workload or stack")
+        tagged = {a for a, t in review.tags.items() if t.get(key) == wanted}
+        seeds = tagged & set(review.resources)
+    elif kind == "workload":
+        seeds = {a for a in review.resources if labels.get(a) == value}
+    elif kind == "stack":
+        seeds = {a for a, stack in review.stacks.items() if stack == value and a in review.resources}
+    else:
+        raise ValueError(f"scope must be tag:KEY=VALUE, workload:NAME or stack:NAME, not {spec!r}")
+    if not seeds:
+        raise ValueError(f"nothing reviewed in this snapshot matches {spec}; run --find to see what does")
+    members = reach_from(review, seeds)
+    shared = []
+    for lb in sorted(a for a in members if review.resources[a]["type"] == "load_balancer"):
+        others = sorted({str(dst) for src, dst, kind in review.edges if src == lb and kind == "routes to" and dst not in members})
+        if others:
+            shared.append({"name": review.resources[lb]["name"], "arn": lb,
+                           "others": [review.resources[o]["name"] if o in review.resources else outside_label(o)
+                                      for o in others]})
+    shared_arns = {s["arn"] for s in shared}
+    missing = []
+    if kind == "tag":
+        for arn in sorted(members - tagged):
+            res = review.resources[arn]
+            if not review.managed(res) and arn not in shared_arns:  # shared: tagging it for one team is wrong
+                missing.append({"rule": "TAG_MISSING", "arn": arn, "name": res["name"], "type": res["type"], "status": "FAIL",
+                                "detail": f"linked to resources tagged {value}, but has no {key} tag", "tag": value,
+                                "repro": f"aws resourcegroupstaggingapi get-resources {review.cli} --resource-arn-list {arn}",
+                                "days": [], "monthly": 0.0})
+    unreviewed = {}
+    for arn in tagged - set(review.resources):
+        parts = arn.split(":")
+        kind_name = f"{parts[2]} {parts[5].split('/')[0]}" if len(parts) > 5 else arn
+        unreviewed[kind_name] = unreviewed.get(kind_name, 0) + 1
+    info = {"spec": spec, "kind": kind, "value": value, "resources": len(members), "matched": len(seeds),
+            "linked": len(members - seeds), "unreviewed": sorted(unreviewed.items()), "shared": shared}
+    return info, members, missing
+
+
+def reach_from(review, seeds):
+    """Everything linked to the seeds: triggers, dead-letter queues, log groups, volumes, stacks. A load balancer is
+    reached from its target, but its other targets are not: one ALB in front of several products does not make them
+    one product."""
+    links = {}
+    for src, dst, kind in review.edges:
+        if kind == "alarm action" or src not in review.resources or dst not in review.resources:
+            continue
+        links.setdefault(dst, set()).add(src)
+        if kind != "routes to":
+            links.setdefault(src, set()).add(dst)
+    by_stack = {}
+    for arn, stack in review.stacks.items():
+        if arn in review.resources:
+            by_stack.setdefault(stack, set()).add(arn)
+    members, todo = set(seeds), list(seeds)
+    while todo:
+        arn = todo.pop()
+        for nxt in (links.get(arn, set()) | by_stack.get(review.stacks.get(arn), set())) - members:
+            members.add(nxt)
+            todo.append(nxt)
+    return members
+
+
+def find_scopes(review, labels, phrase):
+    """What a phrase such as "booking site" could mean in this snapshot: tags, workloads, stacks, then loose names."""
+    words = [squash(w) for w in phrase.split() if squash(w)]
+    if not words:
+        return []
+
+    def hit(text):
+        text = squash(text)
+        return "".join(words) in text or all(w in text for w in words)
+
+    out, covered = [], set()
+    pairs = {}
+    for arn, tags in review.tags.items():
+        for key, value in tags.items():
+            if not key.startswith("aws:") and hit(value):
+                pairs.setdefault((key, value), set()).add(arn)
+    for (key, value), arns in sorted(pairs.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        reviewed = arns & set(review.resources)
+        covered |= reviewed
+        out.append((f"tag:{key}={value}", f"{len(arns)} tagged, {len(reviewed)} of them reviewed"))
+    names = {}
+    for arn, name in labels.items():
+        if name and hit(name) and arn in review.resources:
+            names.setdefault(name, set()).add(arn)
+    for name, arns in sorted(names.items()):
+        covered |= arns
+        out.append((f"workload:{name}", plural(len(arns), "linked resource")))
+    stacks = {}
+    for arn, stack in review.stacks.items():
+        if hit(stack) and arn in review.resources:
+            stacks.setdefault(stack, set()).add(arn)
+    for stack, arns in sorted(stacks.items()):
+        covered |= arns
+        out.append((f"stack:{stack}", plural(len(arns), "resource")))
+    loose = sorted(r["name"] for a, r in review.resources.items() if a not in covered and hit(r["name"]))
+    if loose:
+        out.append(("", f"{len(loose)} more named like it, but not tagged, linked or in a stack: {', '.join(loose[:10])}"
+                        + (" ..." if len(loose) > 10 else "")))
+    return out
+
+
+# Monitoring coverage: per live resource type, the columns a team would want, and which rule decides each cell.
+MONITORING = {
+    "function": (("Logs kept", "LOG_RETENTION", "logs"), ("Failure alarm", "LAMBDA_NOT_OBSERVED", "self"),
+                 ("Failed async events kept", "LAMBDA_ASYNC_FAILURE", "async"), ("Tracing", "LAMBDA_TRACING", "self")),
+    "queue": (("Backlog alarm", "SQS_NOT_OBSERVED", "self"), ("Dead-letter queue", "SQS_DLQ", "self"),
+              ("Its DLQ alarmed", "DLQ_NOT_OBSERVED", "dlq")),
+    "service": (("Logs kept", "ECS_NO_LOGS", "self"), ("Failure alarm", "ECS_NOT_OBSERVED", "self"),
+                ("Container Insights", "ECS_INSIGHTS", "cluster")),
+    "load_balancer": (("Error alarm", "ELB_NOT_OBSERVED", "self"),),
+    "event_rule": (("Failure alarm", "EVENTS_NOT_OBSERVED", "self"), ("Undelivered events kept", "EVENTS_TARGET_NO_DLQ", "self")),
+    "connect_instance": (("Failure alarm", "CONNECT_NOT_OBSERVED", "self"), ("Flow logs", "CONNECT_FLOW_LOGS", "self")),
+}
+GRADES = ("at risk", "can be better", "can't tell", "good")
+
+
+def grade(cells, failed):
+    """A resource's hygiene in one word, from its monitoring cells; a failure with a missing alarm outranks any gap."""
+    if failed and any(c[1] == "gap" and "alarm" in c[0].lower() for c in cells):
+        return "at risk"
+    if any(c[1] == "gap" for c in cells):
+        return "can be better"
+    return "can't tell" if any(c[1] == "unknown" for c in cells) else "good"
+
+
+def route_state(state):
+    """The alert route in words a column can hold, from what reach() found."""
+    observed, route = state.get("observed"), state.get("route", "")
+    if observed is None:
+        return "unknown"
+    if observed is False:
+        return "none"
+    if "acts on" in route:
+        return "direct action"
+    if "cannot be read, but the topic delivered" in route:
+        return "delivered (subscribers unreadable)"
+    if "the topic delivered" in route:
+        return "delivered"
+    if "no delivery from the topic" in route:
+        return "subscribed, nothing delivered"
+    return "subscribed"
+
+
+def monitoring(review, state, findings):
+    """One row per live resource: each column 'ok', 'gap' (with the finding's id), 'unknown' or 'n/a'."""
+    by = {}
+    for f in findings:
+        by.setdefault((f["rule"], f["arn"]), f)
+    dlq_of = {e[0]: e[1] for e in review.edges if e[2] == "dead-letter"}
+    is_dlq = set(dlq_of.values())
+    failed = {f["arn"] for f in findings if f["rule"] in FAILURE_RULES and not f.get("baselined")}
+    rows = []
+    for kind, columns in MONITORING.items():
+        for res in review.by_type(kind):
+            s = state.get(res["arn"], {})
+            if s.get("idle") or s.get("live") is False or res["arn"] in is_dlq:
+                continue
+            targets = {"self": res["arn"], "logs": review.arn_of("log_group", f"/aws/lambda/{res['name']}"),
+                       "dlq": dlq_of.get(res["arn"]), "cluster": res["raw"].get("clusterArn"),
+                       "async": res["arn"] if kind == "function" and review.async_sources(res) else None}
+            cells = []
+            for title, rule, where in columns:
+                target = targets[where]
+                found = by.get((rule, target)) if target else None
+                if found:
+                    cells.append([title, "unknown" if found["status"] == "UNVERIFIED" else "gap", finding_id(found)])
+                elif not target or target not in review.resources:
+                    cells.append([title, "n/a", ""])
+                elif rule.endswith("_NOT_OBSERVED") and s.get("observed") is None:
+                    cells.append([title, "unknown", ""])
+                else:
+                    cells.append([title, "ok", ""])
+            alarm = next((c for c in cells if "alarm" in c[0].lower() and c[0] != "Its DLQ alarmed"), None)
+            route = route_state(s) if alarm else "n/a"
+            rows.append({"arn": res["arn"], "name": res["name"], "type": kind, "live": s.get("live"),
+                         "cells": cells, "route": route,
+                         "grade": grade(cells, {res["arn"], targets["dlq"], targets["logs"]} & failed)})
+    return sorted(rows, key=lambda r: (list(MONITORING).index(r["type"]), -sum(c[1] == "gap" for c in r["cells"]), r["name"]))
+
+
 NOTE_FIELDS = ("workload", "happened", "uncertain", "check", "cites", "author")
 READ_ONLY = re.compile(r"^aws [a-z0-9-]+ (describe|get|list|lookup|filter-log-events|batch-get|search)[a-z0-9-]*( |$)")
 
@@ -1136,8 +1527,15 @@ def evidence(report, top=3):
             "window_days": report["window_days"], "recent_failure_days": RECENT_FAILURE_DAYS,
             "cannot_see": [f"{row['api']}: {row['consequence']}" for row in report["coverage"]],
             "workloads": out,
-            "write": {"file": "notes.json", "shape": {"notes": [{k: "…" for k in NOTE_FIELDS}]},
-                      "rules": ["One note per workload above, plain text, at most 900 characters per field.",
+            "write": {"file": "notes.json", "shape": {"notes": [{k: "…" for k in NOTE_FIELDS}],
+                                                      "decisions": [{k: "…" for k in DECISION_FIELDS}],
+                                                      "question": {"text": "…", "author": "…"}},
+                      "rules": ["decisions: your reply to the owner, at most three, the same ones you give in chat: "
+                                "title (one line), observed (finding and date), matters, unknown, check (the smallest "
+                                "read-only command that could change the recommendation), cites, author.",
+                                "question: the one question whose answer settles the most (often the 2 a.m. question "
+                                "when nobody answered it), at most 400 characters.",
+                                "One note per workload above, plain text, at most 900 characters per field.",
                                 "happened: what the dated findings show, oldest to newest; say whether the failure is "
                                 "ongoing (last seen within recent_failure_days of snapshot_day) or history.",
                                 "uncertain: what the evidence cannot tell, including anything in cannot_see that applies.",
@@ -1146,6 +1544,40 @@ def evidence(report, top=3):
                                 "cites: the ids of the findings the note relies on, from this file only.",
                                 "author: the model that wrote it.",
                                 "No root cause stated as fact: findings that coincide are a lead to test."]}}
+
+
+DECISION_FIELDS = ("title", "observed", "matters", "unknown", "check", "cites", "author")
+
+
+def checked_command(check, what):
+    if not READ_ONLY.match(check) or re.search(r"[;&|<>`$]", check):
+        raise ValueError(f"{what}: check must be one read-only aws command, got {check!r}")
+
+
+def load_brief(brief, findings):
+    """The agent's reply as it goes into the report: at most three decisions and one question for the owner.
+    Untrusted input to a page a client reads, so every citation must exist and every check must be read-only."""
+    if not brief:
+        return None
+    known = {finding_id(f) for f in findings}
+    decisions = brief.get("decisions", [])
+    if len(decisions) > 3:
+        raise ValueError(f"at most three decisions, got {len(decisions)}")
+    clean = []
+    for index, decision in enumerate(decisions, 1):
+        what = f"decision {index}"
+        if set(decision) != set(DECISION_FIELDS):
+            raise ValueError(f"{what}: fields must be {DECISION_FIELDS}, got {sorted(decision)}")
+        if not decision["cites"] or set(decision["cites"]) - known:
+            raise ValueError(f"{what} cites unknown findings: {sorted(set(decision['cites']) - known)}")
+        checked_command(decision["check"], what)
+        if len(decision["title"]) > 160 or any(len(str(decision[k])) > 900 for k in ("observed", "matters", "unknown", "check")):
+            raise ValueError(f"{what}: title over 160 or a field over 900 characters")
+        clean.append({k: decision[k] for k in DECISION_FIELDS})
+    question = brief.get("question") or {}
+    if question and (set(question) != {"text", "author"} or len(question["text"]) > 400):
+        raise ValueError("question must be {text, author} with text of at most 400 characters")
+    return {"decisions": clean, "question": question or None}
 
 
 def load_notes(notes, findings, workloads):
@@ -1160,19 +1592,23 @@ def load_notes(notes, findings, workloads):
             raise ValueError(f"note for unknown workload {note['workload']!r}")
         if not note["cites"] or set(note["cites"]) - known:
             raise ValueError(f"note for {note['workload']} cites unknown findings: {sorted(set(note['cites']) - known)}")
-        if not READ_ONLY.match(note["check"]) or re.search(r"[;&|<>`$]", note["check"]):
-            raise ValueError(f"note for {note['workload']}: check must be one read-only aws command, got {note['check']!r}")
+        checked_command(note["check"], f"note for {note['workload']}")
         if any(len(str(note[k])) > 900 for k in ("happened", "uncertain", "check")):
             raise ValueError(f"note for {note['workload']}: a field is longer than 900 characters")
         clean.append({k: note[k] for k in NOTE_FIELDS})
     return sorted(clean, key=lambda n: n["workload"])
 
 
-def build(data, entries=(), prowler=None, notes=()):
+def build(data, entries=(), prowler=None, notes=(), scope=None, brief=None):
     snapshot = Snapshot(data)
     review = Review(snapshot)
     findings, state = review.evaluate()
     labels = review.workloads()
+    scope_info, members = None, None
+    if scope:
+        scope_info, members, missing = resolve_scope(review, labels, scope)
+        findings = [f for f in findings if f["arn"] in members] + missing
+        review.resources = {arn: res for arn, res in review.resources.items() if arn in members}
     recent_after = snapshot.collected_at - timedelta(days=RECENT_DAYS)
     for finding in findings:
         res = review.resources.get(finding["arn"], {"name": finding["name"], "arn": finding["arn"]})
@@ -1185,6 +1621,12 @@ def build(data, entries=(), prowler=None, notes=()):
         finding["recent"] = bool(when and when >= recent_after)
         finding["changed"] = when.date().isoformat() if when else ""
         finding["tier"] = tier(finding, state)
+        if finding["tier"] == 3:
+            route = state.get(finding["arn"], {}).get("route") or (
+                "alert route unknown: alarms or their subscribers cannot be read"
+                if state.get(finding["arn"], {}).get("observed") is None else "")
+            if route:
+                finding["detail"] += f"; {route}"
         title, why, control, harness, fix = RULES[finding["rule"]]
         finding.update({"title": title, "why": why, "control": control, "harness": harness, "fix": fix})
         finding["stack"] = review.stacks.get(finding["arn"], "")
@@ -1200,13 +1642,17 @@ def build(data, entries=(), prowler=None, notes=()):
         finding["id"] = finding_id(finding)
 
     root = f"{snapshot.account}:{snapshot.region}"
-    entries = baseline.validate(list(entries))
+    if entries and baseline is None:
+        raise ValueError("--baseline needs the aws-iac-team-harness skill installed beside this one")
+    entries = baseline.validate(list(entries)) if baseline else []
+    if members is not None:  # a decision about something outside the scope is neither matched nor retired here
+        entries = [e for e in entries if e.get("resource") in members]
     checked = [f for f in findings if f["status"] == "FAIL"]
     results = [Result(rule, root, "FAIL", "", RULES[rule][4],
                       [{"id": f["rule"], "resource": f["arn"], "fix": f["fix"], "_key": i}
                        for i, f in enumerate(checked) if f["rule"] == rule])
                for rule in sorted({f["rule"] for f in checked})]
-    applied, retired = baseline.apply(results, entries, snapshot.today)
+    applied, retired = baseline.apply(results, entries, snapshot.today) if baseline else (results, [])
     kept = {}
     for result in applied:
         for item in result.findings:
@@ -1228,8 +1674,12 @@ def build(data, entries=(), prowler=None, notes=()):
     written = load_notes(notes, findings, workloads)
     for group in workloads:
         group["analysis"] = [n for n in written if n["workload"] == group["name"]]
+    secured = security(prowler, snapshot, labels)
+    if members is not None:
+        secured["findings"] = [f for f in secured["findings"] if f["resource"] in members]
     return {
-        "workloads": workloads, "cost": costs(review), "security": security(prowler, snapshot, labels),
+        "brief": load_brief(brief, findings), "scope": scope_info, "monitoring": monitoring(review, state, findings),
+        "workloads": workloads, "cost": costs(review), "security": secured,
         "account": snapshot.account, "region": snapshot.region, "collected_at": data["collected_at"],
         "caller": data.get("caller", ""), "window_days": data.get("window_days", 90), "tools": data.get("tools", {}),
         "runtimes_read": RUNTIMES["read"], "root": root, "resources": dict(sorted(counts.items())),
@@ -1245,20 +1695,37 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("snapshot", type=Path)
     parser.add_argument("--baseline", type=Path, help="baseline.json in the aws-iac-team-harness format")
-    parser.add_argument("--html", type=Path, required=True)
+    parser.add_argument("--html", type=Path, help="the report; with --by-tag, the index page, the teams' files beside it")
     parser.add_argument("--json", type=Path)
     parser.add_argument("--prowler", type=Path, help="Prowler output for the same account (prowler aws -M json-ocsf)")
     parser.add_argument("--evidence", type=Path, help="write the evidence an agent explains the worst workloads from")
     parser.add_argument("--notes", type=Path, help="notes.json the agent wrote from the evidence")
     parser.add_argument("--summary", type=Path, help="write the first page as short Markdown, for the agent to summarise from")
+    parser.add_argument("--find", metavar="PHRASE", help='print what "booking site" or a team name matches, then stop')
+    parser.add_argument("--scope", help="review only tag:KEY=VALUE, workload:NAME or stack:NAME and what links to it")
+    parser.add_argument("--by-tag", metavar="KEY", help="one report and summary per value of this tag, and an index")
     args = parser.parse_args(argv)
     data = json.loads(args.snapshot.read_text(encoding="utf-8"))
+    if args.find:
+        review = Review(Snapshot(data))
+        found = find_scopes(review, review.workloads(), args.find)
+        for spec, what in found:
+            print(f"--scope {spec}  ({what})" if spec else what)
+        if not found:
+            print(f"nothing matches {args.find!r}: try another word, or a tag, workload or stack name")
+        return 0
+    if not args.html:
+        parser.error("--html is required unless --find is given")
     entries = []
     if args.baseline and args.baseline.is_file():
         entries = json.loads(args.baseline.read_text(encoding="utf-8")).get("findings", [])
     prowler = json.loads(args.prowler.read_text(encoding="utf-8")) if args.prowler else None
-    notes = json.loads(args.notes.read_text(encoding="utf-8")).get("notes", []) if args.notes else []
-    report = build(data, entries, prowler, notes)
+    written = json.loads(args.notes.read_text(encoding="utf-8")) if args.notes else {}
+    notes = written.get("notes", [])
+    brief = {k: written[k] for k in ("decisions", "question") if k in written}
+    if args.by_tag:
+        return by_tag(data, args.by_tag, entries, prowler, args.html)
+    report = build(data, entries, prowler, notes, args.scope, brief)
     if args.evidence:
         args.evidence.write_text(json.dumps(evidence(report), indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
     args.html.write_text(render.page(report), encoding="utf-8", newline="\n")
@@ -1272,6 +1739,26 @@ def main(argv=None):
         by_tier[finding["tier"]] = by_tier.get(finding["tier"], 0) + 1
     print(f"{report['root']}: {len(open_findings)} open finding(s) by tier {dict(sorted(by_tier.items()))}, "
           f"{len(report['findings']) - len(open_findings)} baselined, {len(report['coverage'])} API(s) not readable -> {args.html}")
+    return 0
+
+
+def by_tag(data, key, entries, prowler, index):
+    """One collection, one report per team: every value of the tag gets its own scoped report and summary."""
+    review = Review(Snapshot(data))
+    values = sorted({t[key] for arn, t in review.tags.items() if t.get(key) and arn in review.resources})
+    if not values:
+        print(f"no reviewed resource carries the tag {key}")
+        return 1
+    rows = []
+    for value in values:
+        report = build(data, entries, prowler, (), f"tag:{key}={value}")
+        stem = f"{index.stem}-{render.anchor(value)}"
+        html = index.with_name(stem + ".html")
+        html.write_text(render.page(report), encoding="utf-8", newline="\n")
+        index.with_name(stem + ".md").write_text(render.summary(report, str(html)), encoding="utf-8", newline="\n")
+        rows.append((value, html.name, report))
+    index.write_text(render.index(key, rows, data), encoding="utf-8", newline="\n")
+    print(f"{len(rows)} team report(s) by {key} -> {index}")
     return 0
 
 

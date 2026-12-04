@@ -46,6 +46,10 @@ LAMBDA_METRICS = (("Invocations", "Sum"), ("Errors", "Sum"), ("Throttles", "Sum"
 SQS_METRICS = (("NumberOfMessagesSent", "Sum"), ("ApproximateAgeOfOldestMessage", "Maximum"))
 # ProcessedBytes, not RequestCount: RequestCount skips requests rejected before a target is chosen (no healthy target)
 LB_METRICS = {"application": ("AWS/ApplicationELB", "ProcessedBytes"), "network": ("AWS/NetworkELB", "ProcessedBytes")}
+EVENTS_METRICS = (("Invocations", "Sum"), ("FailedInvocations", "Sum"))
+# calls rejected or dropped, and whether any calls or chats ran at all (VoiceCalls and Chats metric groups)
+CONNECT_METRICS = (("VoiceCalls", "CallsPerInterval", "Maximum"), ("VoiceCalls", "ThrottledCalls", "Sum"),
+                   ("VoiceCalls", "CallsBreachingConcurrencyQuota", "Sum"), ("Chats", "ConcurrentActiveChats", "Maximum"))
 GLOBAL = {"ce": "us-east-1", "cost-optimization-hub": "us-east-1"}  # these APIs answer only in us-east-1
 
 
@@ -145,8 +149,16 @@ class Collector:
 
         self.call("cloudwatch", "describe_alarms")
         self.call("logs", "describe_log_groups")
+        # shortcut: the default event bus only; add list_event_buses and EventBusName= when custom buses matter
         rules = sorted(r["Name"] for r in self.items(self.call("events", "list_rules"), "Rules"))
         self.each(lambda r: self.call("events", "list_targets_by_rule", Rule=r), rules)
+        instances = []
+        if self.region in self.session.get_available_regions("connect"):
+            instances = sorted(i["Id"] for i in self.items(self.call("connect", "list_instances"), "InstanceSummaryList"))
+            self.each(lambda i: self.call("connect", "list_instance_attributes", InstanceId=i), instances)
+            # shortcut: list_metrics only returns flows with data in the last 14 days, so older flow errors are missed
+            self.each(lambda i: self.call("cloudwatch", "list_metrics", Namespace="AWS/Connect", MetricName="ContactFlowFatalErrors",
+                                          Dimensions=[{"Name": "InstanceId", "Value": i}]), instances)
         self.call("scheduler", "list_schedules")
         self.call("pipes", "list_pipes")
 
@@ -181,7 +193,7 @@ class Collector:
         for event in CREATE_EVENTS:
             self.call("cloudtrail", "lookup_events", StartTime=start, EndTime=end,
                       LookupAttributes=[{"AttributeKey": "EventName", "AttributeValue": event}])
-        self.metrics(names, queue_names, aliases, balancers, start, end)
+        self.metrics(names, queue_names, aliases, balancers, topics, start, end, rules, instances)
         return identity, queues
 
     def costs(self):
@@ -197,14 +209,27 @@ class Collector:
                       Filter={"And": [{"Dimensions": {"Key": "REGION", "Values": [self.region]}},
                                       {"Not": {"Dimensions": {"Key": "RECORD_TYPE", "Values": ["Credit", "Refund"]}}}]})
 
-    def metrics(self, functions, queues, aliases, balancers, start, end):
+    def metrics(self, functions, queues, aliases, balancers, topics, start, end, rules=(), instances=()):
         wanted = [(namespace, metric, stat, name, [{"Name": dimension, "Value": name}])
                   for namespace, dimension, names, metrics in (("AWS/Lambda", "FunctionName", functions, LAMBDA_METRICS),
-                                                                ("AWS/SQS", "QueueName", queues, SQS_METRICS))
+                                                                ("AWS/SQS", "QueueName", queues, SQS_METRICS),
+                                                                ("AWS/Events", "RuleName", rules, EVENTS_METRICS))
                   for name in names for metric, stat in metrics]
+        wanted += [("AWS/Connect", metric, stat, instance, [{"Name": "InstanceId", "Value": instance},
+                                                            {"Name": "MetricGroup", "Value": group}])
+                   for instance in instances for group, metric, stat in CONNECT_METRICS]
+        # one series per flow, all under the instance's label: review.py adds them up by day
+        wanted += [("AWS/Connect", "ContactFlowFatalErrors", "Sum", instance, metric["Dimensions"])
+                   for instance in instances
+                   for metric in sorted((m for c in self.calls if c["operation"] == "list_metrics"
+                                         and c["params"]["Dimensions"][0]["Value"] == instance
+                                         for m in self.items(c, "Metrics")), key=lambda m: json.dumps(m, sort_keys=True))]
         wanted += [("AWS/Lambda", "ProvisionedConcurrencyUtilization", "Maximum", f"{fn}:{qualifier}",
                     [{"Name": "FunctionName", "Value": fn}, {"Name": "Resource", "Value": f"{fn}:{qualifier}"}])
                    for fn, qualifier in aliases]
+        # whether an alarm topic delivered anything: a confirmed subscriber is a route, not proof anyone was told
+        wanted += [("AWS/SNS", metric, "Sum", arn.rsplit(":", 1)[-1], [{"Name": "TopicName", "Value": arn.rsplit(":", 1)[-1]}])
+                   for arn in topics for metric in ("NumberOfNotificationsDelivered", "NumberOfNotificationsFailed")]
         for lb in sorted(balancers, key=lambda b: b["LoadBalancerArn"]):
             if lb.get("Type") in LB_METRICS:
                 namespace, metric = LB_METRICS[lb["Type"]]

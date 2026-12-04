@@ -20,6 +20,7 @@ the same fixture; differences below.
 | `LOG_RETENTION` | A log group never expires | awslabs/serverless-rules; `HARNESS_AWS_1` at runtime | Prowler `cloudwatch_log_group_retention_policy_specific_days_enabled` is the opposite policy: it fails retention under 365 days and passes "never expires" (compliance, not cost) |
 | `SQS_DLQ` | A queue that is not a DLQ has no redrive policy | AWS Config `sqs-queue-dlq-check`; awslabs/serverless-rules | No Prowler check |
 | `DLQ_NOT_OBSERVED` | A queue used as a DLQ or on-failure destination has no alarm reaching anyone | `HARNESS_AWS_4` at runtime | None found in Prowler, Config or Security Hub |
+| `SQS_NOT_OBSERVED` | A live queue that is not a DLQ has no alarm on `ApproximateAgeOfOldestMessage` or `ApproximateNumberOfMessagesVisible` reaching anyone | AWS recommended alarms for SQS | Prowler and Security Hub have no backlog-alarm check; Powerpipe has none |
 | `DLQ_HAS_MESSAGES` | A DLQ holds messages now | — | — |
 | `SQS_MESSAGE_AGE` | Oldest message passed half the retention period on some day | — | — |
 | `ECS_NOT_OBSERVED` | A running service has no alarm with its `ServiceName` reaching anyone | `HARNESS_AWS_5` at runtime | — |
@@ -31,6 +32,14 @@ the same fixture; differences below.
 | `LAMBDA_PC_UNUSED` | Provisioned concurrency on an alias or version whose busiest day (daily maximum of `ProvisionedConcurrencyUtilization`) stayed under 20 % | Lambda pricing: billed per GB-second whether used | Not in Cost Optimization Hub or Prowler. An idle function's IDLE detail adds its provisioned cost instead |
 | `ELB_NO_HEALTHY_TARGET` | An ALB or NLB with traffic whose registered targets are all unhealthy (Lambda targets without health checks count as healthy): an incident | — | Prowler checks listener security, not targets |
 | `ELB_NO_TARGETS` | An ALB or NLB with no target registered in any target group: tier 5 with its hourly cost. It answers internet scanners with 503s, so it has traffic and is not IDLE, but nothing is there to fail; the client account had two such dev balancers that first counted as tier 1 | — | — |
+| `ELB_NOT_OBSERVED` | A load balancer with traffic has no alarm on `HTTPCode_ELB_5XX_Count`, `HTTPCode_Target_5XX_Count`, `UnHealthyHostCount` or `HealthyHostCount` reaching anyone | AWS recommended alarms for ELB | Not in Prowler or Security Hub. Proved with injected data; the planted fixture has no load balancer with healthy traffic |
+| `EVENTS_FAILED` | `FailedInvocations` above 0 on any day for a rule on the default bus | EventBridge metrics | Not in Prowler or Security Hub. Planted: `arv-events-refused` targets a function without invoke permission |
+| `EVENTS_NOT_OBSERVED` | An enabled rule with `Invocations` has no alarm on its `FailedInvocations` reaching anyone | EventBridge metrics | — |
+| `EVENTS_TARGET_NO_DLQ` | A target of an enabled rule has no `DeadLetterConfig`: events it cannot deliver are dropped after retries | EventBridge retry policy and DLQs | Config has no managed rule for it. Rules created by other AWS services (`ManagedBy`) are skipped |
+| `CONNECT_FAILURES` | `ThrottledCalls`, `CallsBreachingConcurrencyQuota` or `ContactFlowFatalErrors` (all flows added up) above 0 on any day | Amazon Connect CloudWatch metrics | Flow errors come only for flows with data in the last 14 days (`list_metrics`). Proved with injected data |
+| `CONNECT_NOT_OBSERVED` | An active instance with calls (`CallsPerInterval`) or chats (`ConcurrentActiveChats`) has no alarm with its `InstanceId` on quota, throttling, flow errors or concurrency reaching anyone | Amazon Connect CloudWatch metrics | Proved with injected data; the planted instance takes no calls |
+| `CONNECT_FLOW_LOGS` | `CONTACTFLOW_LOGS` is not `true` | Amazon Connect admin guide, flow logs | Each flow also needs a Set logging behavior block, which this does not read. Planted: `arv-desk-cc-q7k3` |
+| `TAG_MISSING` | Only in a tag scope: a resource linked to the tagged ones (a DLQ, a log group, a volume) that lacks the tag | Tagging for cost allocation and access control | Config `required-tags` checks every resource against a fixed list; this flags only what demonstrably belongs to the scope |
 | `IDLE` | Function: no invocations; queue: nothing sent and empty; service: desired and running 0; cluster: no running service; log group: its function is gone; load balancer: no `ProcessedBytes` and no stack (not `RequestCount`, which skips requests rejected before a target is chosen: the planted `arv-lb-empty`, answering 503 to every request, had none and was first called idle; NLB idle is not proved live); instance: stopped 30 days or more (its volumes are billed); EBS volume: not attached; Elastic IP: not associated. And no edge (trigger, consumer, DLQ, destination, subscription, notification), no stack | — | Compute Optimizer idle covers ECS on Fargate, not Lambda or SQS, and needs access the client may not give |
 
 ## Why not run Powerpipe or Prowler instead
@@ -47,6 +56,25 @@ Run Prowler alongside for security checks (public access, secrets in variables, 
 cover security. `review.py --prowler` reads its `json-ocsf` output for the same account (another account's output is
 refused) and shows the failed checks of the snapshot's region in the Security tab, minus the checks above that this
 review answers with its own rule. They are not baselined here; mute them in Prowler.
+
+## Scope
+
+`--find PHRASE` matches the words against tag values (not `aws:` keys), workload names and stack names, then lists resources named like them that nothing ties in; matching ignores case, spaces and punctuation, and accepts all words in any order. `--scope` takes the matching resources and everything in the same workload (linked by triggers, dead-letter queues, logs, load balancers or a stack). Tagged resources this skill does not review are counted from the Resource Groups Tagging API, so DynamoDB tables show up even when `dynamodb:ListTables` is denied. Without `tag:GetResources` a tag scope cannot be resolved; workload and stack scopes still work. `--by-tag KEY` builds one scoped report per value of the tag.
+
+## Monitoring coverage
+
+One row per live function, non-DLQ queue, ECS service, load balancer, enabled EventBridge rule and Connect instance; idle resources and DLQs (a column of their queue) are left out. Each cell is decided by an existing rule on the resource, its log group, its DLQ or its cluster: `gap` when that rule's finding is open, `unknown` when the finding is UNVERIFIED or the alarms could not be read, `n/a` when the thing does not exist (no DLQ, not invoked asynchronously). The alert column is the route state below.
+
+Each row gets a rating, computed, never written by a model: **at risk** when a failure finding (errors, throttles,
+backlog near expiry, DLQ messages, undelivered events, rejected calls) sits on the resource, its DLQ or its log group
+and an alarm cell is missing; **can be better** when any cell is missing; **can't tell** when cells are unknown;
+**good** otherwise. A resource that failed but whose alarm reached someone is good: the rating is about whether the
+team would hear, not whether nothing broke. No single score: an average would let five green checks hide a queue that
+lost messages. The tab also lists, per check, how many resources pass (done well) and how many miss it (can be better).
+
+## Alert route
+
+Four states, each a different conclusion: the topic has **no confirmed subscriber** (nobody is alerted); its subscriptions **cannot be read** (`ALARM_TOPIC_UNVERIFIED`); a **confirmed subscriber** exists (a route, not proof anyone read it); and **delivery**, from the topic's `NumberOfNotificationsDelivered` and `NumberOfNotificationsFailed` (AWS/SNS, daily sums over the window). A topic whose deliveries all failed counts as reaching nobody. Otherwise a failing, alarmed finding says what the topic delivered, or that it delivered nothing while the resource failed: check the alarm fired. The counts are per topic, so they include other alarms on it; a snapshot collected before these metrics says "deliveries not read".
 
 ## Cost
 
@@ -89,6 +117,7 @@ raised; the sandbox does not plant it.
 
 JSON log format (Lambda `LoggingConfig`): a function on `Text` may still write JSON through its own logger
 (Powertools), and telling them apart needs reading log events, which may hold personal data. API Gateway (stages,
-logging, throttling), DynamoDB, Step Functions, EventBridge rule health, EC2, RDS, IAM, KMS,
+logging, throttling), DynamoDB, Step Functions, EventBridge rules on custom buses and Scheduler schedules (seen only as
+triggers), Connect call recording storage and per-flow logging blocks, EC2, RDS, IAM, KMS,
 cost per resource, S3 reads, and composite alarms (an alarm on a function counted only through a composite alarm is
 not seen). Alarms on a load balancer target group do not count for `ECS_NOT_OBSERVED`.

@@ -10,7 +10,7 @@ A safety check refused sessions with unrestricted Bash. The sessions had the fil
 
 ## 1. The Kiro project with and without the harness
 
-`D:\ivr\agent-desktop-app-infra` was copied twice. One copy got `apply_harness.py`. The original was not changed.
+A team's infrastructure repository was copied twice. One copy got `apply_harness.py`. The original was not changed.
 
 | | Without the harness | With the harness |
 | --- | --- | --- |

@@ -26,7 +26,20 @@
     ["IDLE", "arv-lb-idle", 5],
     ["IDLE", "arv-idle-volume", 5],
     ["IDLE", "arv-idle-eip", 5],
-    ["ELB_NO_TARGETS", "arv-lb-empty", 5]
+    ["ELB_NO_TARGETS", "arv-lb-empty", 5],
+    ["SQS_NOT_OBSERVED", "arv-orders", 2],
+    ["SQS_NOT_OBSERVED", "arv-no-dlq", 2],
+    ["LAMBDA_NOT_OBSERVED", "arv-desk-api", 2],
+    ["SQS_NOT_OBSERVED", "arv-desk-jobs", 2],
+    ["DLQ_NOT_OBSERVED", "arv-desk-jobs-dlq", 2],
+    ["LAMBDA_TRACING", "arv-desk-api", 4],
+    ["LOG_RETENTION", "/aws/lambda/arv-desk-api", 4],
+    ["SQS_DLQ", "arv-desk-stack-queue", 4],
+    ["IDLE", "arv-desk-legacy", 5],
+    ["EVENTS_TARGET_NO_DLQ", "arv-cron", 4],
+    ["EVENTS_FAILED", "arv-events-refused", 1],
+    ["EVENTS_NOT_OBSERVED", "arv-events-refused", 1],
+    ["EVENTS_TARGET_NO_DLQ", "arv-events-refused", 4]
   ],
   "admin_owners": {
     "arv-stack-queue": "stack arv-stack",
@@ -35,13 +48,15 @@
   "client_shaped": {
     "remove": [
       ["LAMBDA_NOT_OBSERVED", "arv-dead-topic", 2],
-      ["SQS_DLQ", "arv-stack-queue", 4]
+      ["SQS_DLQ", "arv-stack-queue", 4],
+      ["SQS_DLQ", "arv-desk-stack-queue", 4]
     ],
     "add": [
       ["ALARM_TOPIC_UNVERIFIED", "arv-alerts", 0],
       ["ALARM_TOPIC_UNVERIFIED", "arv-nobody", 0],
-      ["IDLE", "arv-stack-queue", 5]
+      ["IDLE", "arv-stack-queue", 5],
+      ["IDLE", "arv-desk-stack-queue", 5]
     ],
-    "why": "Subscriptions are denied, so the dead topic is UNVERIFIED instead of a finding. CloudFormation is denied and does not tag SQS queues, so the stack's queue looks idle; its IDLE detail says membership came from tags only."
+    "why": "Subscriptions are denied, so the dead topic is UNVERIFIED instead of a finding. CloudFormation is denied and does not tag SQS queues, so the stack's queue looks idle; its IDLE detail says membership came from tags only. The arv-desk stack's queue behaves the same way."
   }
 }

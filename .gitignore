@@ -39,3 +39,6 @@ __pycache__/
 tests/fixtures/account-review/sandbox/.build/
 snapshot-*.json
 report*.html
+
+# Local agent-eval scratch: prompts and run scripts, kept out of the repo
+docs/evidence/agent-eval-2026-11-30/
