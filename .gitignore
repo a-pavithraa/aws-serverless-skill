@@ -34,3 +34,8 @@ tests/rendered/
 !tests/fixtures/**/*.tfvars
 __pycache__/
 *.pyc
+
+# aws-account-review fixture build output; snapshots and reports of real accounts never belong here
+tests/fixtures/account-review/sandbox/.build/
+snapshot-*.json
+report*.html

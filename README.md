@@ -1,6 +1,6 @@
 # AWS skills for coding agents
 
-Skills for Claude Code and Codex that create AWS applications in Terraform from tested templates, install the checks every agent and developer must pass, and give current guidance for Lambda, API Gateway, DynamoDB, Amazon Connect and Terraform.
+Skills for Claude Code and Codex that create AWS applications in Terraform from tested templates, install the checks every agent and developer must pass, review live accounts, and give current guidance for Lambda, API Gateway, DynamoDB, Amazon Connect and Terraform.
 
 ## Install
 
@@ -49,7 +49,11 @@ Installs checks into a Terraform repository with `scripts/apply_harness.py`. A r
 | `plan_provenance.py` | Binds a saved plan to its commit, account, region, root, backend and Terraform version. The apply job refuses the plan if any of them changed. |
 | `verify_deployment.py` | Checks a deployment: target, deployed code hash, signed and unsigned probes, logs by request ID, then traces, alarms and alerting. A repeated probe shows that two or more instances answered and agree. `watch-rollout` probes while a rollout runs and lists the instances and source hashes that answered. Both are unit-tested only, not yet verified in a sandbox account. |
 
-Custom Checkov checks exist only where no upstream check covers the requirement: a Lambda function without a managed log group or an alarm, an alarm topic on the AWS managed key, a dead-letter queue without an alarm, an ECS service without an alarm. `references/coverage.md` lists each one with the test that proves it.
+Custom Checkov checks exist only where no upstream check covers the requirement: a Lambda function without a managed log group or an alarm, an alarm topic on the AWS managed key, an alarm topic without a subscription (flagged per environment in the deploy plan, without blocking it), a dead-letter queue without an alarm, an ECS service without an alarm. `references/coverage.md` lists each one with the test that proves it.
+
+### `aws-account-review`
+
+Reviews a live account read-only, with whatever access the caller has: Lambda, ECS, SQS, load balancers, log groups, S3, and EC2 leftovers (stopped instances, unattached volumes, unused Elastic IPs). `scripts/collect.py` records every API response once (a denied call is recorded, not skipped); `scripts/review.py` ranks findings by harm from that snapshot, offline, and writes one HTML report and a short Markdown summary. No model is needed to produce either: run the two scripts. Tier 1 is live, failing in the last 7 days, and nobody is alerted; tier 5 is idle. The report also shows cost (Cost Explorer with `--cost`, Cost Optimization Hub, what unused resources cost a month) and, given Prowler output, security. Each finding names its owner (tag, stack, AWS-created or CloudTrail creator) and the CLI command that reproduces it, and the report exports decisions as a `baseline.json` in the harness format. Proved on a planted sandbox fixture with exact recall and precision, including as a role denied what a real client user is denied (`tests/fixtures/account-review`). See `docs/decisions/account-review.md`.
 
 ### `terraform-aws`
 

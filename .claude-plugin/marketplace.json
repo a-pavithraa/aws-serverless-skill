@@ -16,6 +16,7 @@
       "skills": [
         "./skills/creating-aws-projects",
         "./skills/aws-iac-team-harness",
+        "./skills/aws-account-review",
         "./skills/terraform-aws",
         "./skills/terraform-aws-serverless",
         "./skills/aws-dynamodb",

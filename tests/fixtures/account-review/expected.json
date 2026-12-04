@@ -1,0 +1,47 @@
+{
+  "about": "Planted findings of sandbox/main.tf after the traffic in README.md. Each entry: rule, resource name (fnmatch pattern), tier. 'admin' is a caller that can read everything; 'client_shaped' is the arv-client-shaped role, denied what the client user is denied.",
+  "admin": [
+    ["LAMBDA_NOT_OBSERVED", "arv-failing", 1],
+    ["LAMBDA_ERRORS", "arv-failing", 1],
+    ["DLQ_NOT_OBSERVED", "arv-orders-dlq", 1],
+    ["DLQ_HAS_MESSAGES", "arv-orders-dlq", 1],
+    ["LAMBDA_NOT_OBSERVED", "arv-no-alarm", 2],
+    ["LAMBDA_NOT_OBSERVED", "arv-alarm-no-action", 2],
+    ["LAMBDA_NOT_OBSERVED", "arv-dead-topic", 2],
+    ["LAMBDA_NOT_OBSERVED", "arv-duration-only", 2],
+    ["ECS_NOT_OBSERVED", "arv-plain-svc", 2],
+    ["LAMBDA_ERRORS", "arv-worker", 3],
+    ["LAMBDA_TRACING", "arv-no-alarm", 4],
+    ["LAMBDA_RUNTIME", "arv-old-runtime", 4],
+    ["LAMBDA_ASYNC_FAILURE", "arv-cron", 4],
+    ["LOG_RETENTION", "/aws/lambda/arv-no-retention", 4],
+    ["SQS_DLQ", "arv-no-dlq", 4],
+    ["SQS_DLQ", "arv-stack-queue", 4],
+    ["ECS_INSIGHTS", "arv-plain", 4],
+    ["ECS_NO_LOGS", "arv-plain-svc", 4],
+    ["S3_LIFECYCLE", "arv-no-lifecycle-*", 4],
+    ["LAMBDA_PC_UNUSED", "arv-provisioned", 4],
+    ["IDLE", "arv-orphan", 5],
+    ["IDLE", "arv-idle-queue", 5],
+    ["IDLE", "arv-lb-idle", 5],
+    ["IDLE", "arv-idle-volume", 5],
+    ["IDLE", "arv-idle-eip", 5],
+    ["ELB_NO_TARGETS", "arv-lb-empty", 5]
+  ],
+  "admin_owners": {
+    "arv-stack-queue": "stack arv-stack",
+    "/aws/lambda/arv-no-retention": "CloudTrail"
+  },
+  "client_shaped": {
+    "remove": [
+      ["LAMBDA_NOT_OBSERVED", "arv-dead-topic", 2],
+      ["SQS_DLQ", "arv-stack-queue", 4]
+    ],
+    "add": [
+      ["ALARM_TOPIC_UNVERIFIED", "arv-alerts", 0],
+      ["ALARM_TOPIC_UNVERIFIED", "arv-nobody", 0],
+      ["IDLE", "arv-stack-queue", 5]
+    ],
+    "why": "Subscriptions are denied, so the dead topic is UNVERIFIED instead of a finding. CloudFormation is denied and does not tag SQS queues, so the stack's queue looks idle; its IDLE detail says membership came from tags only."
+  }
+}

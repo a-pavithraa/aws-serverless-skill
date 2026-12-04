@@ -1,0 +1,89 @@
+---
+name: aws-account-review
+description: "Use when someone asks whether a live AWS account is configured properly, or wants its Lambda functions, ECS services, SQS queues, load balancers, log groups, S3 buckets and EC2 leftovers reviewed for missing alarms, dead-letter queues, retention, lifecycle, deprecated runtimes, failures, waste, and resources nobody uses or owns, often in an account built by hand over years. Read-only, works with whatever access the caller has, and writes a ranked HTML report with owners, cost, a baseline and, given Prowler output, security. Not for Terraform code (use aws-iac-team-harness)."
+---
+
+# AWS account review
+
+Reviews what is running in an account, not the code that built it. A fixed collector records every API response once; the review runs offline on that snapshot, so the same snapshot always gives the same report. The agent does not explore the account with ad-hoc CLI calls: their coverage changes run to run and cannot be compared.
+
+Nothing here writes to AWS. Deleting or changing a resource is the owner's decision, made from the report, never the agent's.
+
+## Before collecting
+
+Ask the account owner one question and write the answer at the top of your summary:
+
+> If one thing in this account stopped working at 2 a.m., which would you hear about first from a customer, and who would you call?
+
+The answer names the critical workloads and an owner. No API gives it.
+
+Work with the access the caller has. Do not ask for more; every call that is denied becomes an UNVERIFIED line in the report, with what it hides.
+
+## Run
+
+```bash
+python "${CLAUDE_SKILL_DIR}/scripts/collect.py" --list-regions [--profile P]
+python "${CLAUDE_SKILL_DIR}/scripts/collect.py" --region us-east-1 [--region …] [--profile P] [--role-arn ARN] [--cost] --out ~/account-review
+python "${CLAUDE_SKILL_DIR}/scripts/review.py" ~/account-review/snapshot-<account>-<region>-<time>.json \
+    --html ~/account-review/report-<region>.html --summary ~/account-review/summary-<region>.md \
+    [--json ~/account-review/findings-<region>.json] [--baseline ~/account-review/baseline.json] \
+    [--prowler ~/account-review/prowler/prowler-output-<id>.ocsf.json] \
+    [--evidence ~/account-review/evidence-<region>.json] [--notes ~/account-review/notes-<region>.json]
+```
+
+`${CLAUDE_SKILL_DIR}` is this skill's folder; Codex doesn't set it, so use the folder this file is in. Needs Python 3.10+ and boto3. `--list-regions` comes first: accounts that grew by hand often hold resources in regions nobody remembers. Review every region it lists.
+
+Ask the owner before adding `--cost`: it reads spend by service from Cost Explorer, which AWS bills at $0.01 per request (one per region). Cost Optimization Hub recommendations are free and always read. Security is not reviewed here: if the owner wants it, run Prowler on the same account (`prowler aws --region R -M json-ocsf -o ~/account-review/prowler`) and pass its output with `--prowler`. Do not answer cost or security questions from ad-hoc CLI calls; the report says what was read.
+
+Write your summary from `summary-<region>.md`: the report's first page in a few KB, built by the same code as the HTML, so the two agree. Do not read the snapshot, the findings JSON or the HTML whole; on a large account they run to hundreds of thousands of tokens. To answer about one resource, search them for its name.
+
+## Explain the worst workloads
+
+The rules rank and date; they do not explain. After the first review, run it again with `--evidence`, read that file, and write `notes-<region>.json` as its `write` section describes: one note per listed workload saying what happened (oldest to newest, and whether it is ongoing or history), what the evidence cannot tell, one read-only command that would settle it, and the finding IDs it relies on. Then review once more with `--notes`. The report shows each note labelled as yours, linked to its findings. `review.py` refuses a note that cites a finding not in the snapshot or whose command is not a single read-only `aws` call.
+
+Write only what the evidence shows. Findings that coincide are a lead to test, not a cause. Before rendering, check every count, date and relationship word in the note against the evidence file: the validator checks citations and the command, not prose. "Allowed to invoke" comes from a resource policy and is not a subscription; a count of failure days is not a count of errors. If you run the read-only check yourself and it settles the question, say so in the note and name the command's result.
+
+The snapshot and report hold account IDs, resource names, user names and CloudTrail details. Write them outside any repository, never commit them, and never publish the report as a web page or artifact. Hand the HTML file to the owner.
+
+## Read the report
+
+The page opens on a one-line verdict naming the latest unalarmed failure and its day, and a bar of open findings by harm, then eight tabs. Tasks, workloads and findings are collapsed rows that open in place; long lists are paged in the browser (all of it shows without JavaScript):
+
+- **Start here:** the five first actions, what the review did not read (security without Prowler, spend without `--cost`, denied calls), account hygiene as ratios (log groups that never expire, buckets without lifecycle, resources nobody owns, idle or empty), and the workloads at risk.
+- **To do:** one task per kind of problem, worst first. Each starts with a read-only **Check** on one resource, then the **Change** the owner makes, then every resource with its owner, a 90-day traffic sparkline for failing ones, and its check and change commands. Change commands alter the account: the owner runs them, never the agent. A resource in a CloudFormation stack is fixed in its template instead.
+- **Workloads:** workloads (resources that trigger each other, share a dead-letter queue, a load balancer or a stack), worst first, each row saying why its resources belong together, the most important finding (a failure first, with the day it was last seen) and its owner. Opened, a workload shows the first thing to check with its read-only command, a left-to-right drawing with labelled arrows (and the same links in words), your note on it if you wrote one, and a note when a queue fell behind on the days the function it feeds failed: a coincidence to test, not a root cause. Notes link to the decision on the finding they cite.
+- **Cost:** spend by service in the region (with `--cost`), Cost Optimization Hub savings, or that the account is not enrolled (enrolling is free and the owner's decision), what never-expiring log groups cost to store, and the monthly cost of what looks unused (idle load balancers, provisioned concurrency nobody uses, instances stopped 30 days or more, unattached EBS volumes, unused Elastic IPs).
+- **Security:** Prowler's failed checks for the region when `--prowler` is given, without the checks this review answers itself.
+- **All findings:** one row per finding (finding, resource, last failure, owner, decision state) with filters. Opened, it shows the read-only command that proves it, the change, and the decision controls. A decision reads *Draft, not saved* until **Copy baseline**, then *Copied: save as baseline.json*.
+- **Can't see** and **Decisions:** what each denied call hides; the baseline, with the decisions loaded from it.
+
+Findings are ranked by harm, not counted:
+
+| Tier | Means | Example |
+| --- | --- | --- |
+| 1 | Live, failed in the last 7 days, and nobody is alerted | Function erroring this week with no alarm; DLQ holding messages, no alarm; load balancer with no healthy target |
+| 2 | Live, and a failure would reach no one | No alarm; alarm without action; alarm to a topic with no confirmed subscriber; failures older than 7 days |
+| 3 | Live and failing in the window, alarmed | Someone should know already: check they do |
+| 4 | Configuration on resources that are not idle | Runtime, log retention, lifecycle, async without DLQ, tracing, Container Insights, container without a log driver, unused provisioned concurrency |
+| 5 | Idle: cleanup candidates | No traffic in 90 days, no trigger, no stack, not AWS-created; stopped instances, unattached volumes, unused Elastic IPs |
+
+Lead your summary with tier 1 and the owner's answer to the question above. Say when each failure was last seen: a failure from months ago with no alarm is a gap to close, not an incident. An idle resource carries only its IDLE finding; fixing what will be deleted is waste. A resource is idle only with traffic data, every trigger source readable, and no stack. A function behind a schedule that has not fired yet is dormant, not idle.
+
+Each finding has the CLI command that reproduces it. Run two or three of them yourself before presenting the report; if one disagrees with the report, the snapshot is stale or a rule is wrong. Say which.
+
+Owners come from tags (`owner`, `team`, `project`…), then CloudFormation stack, then the CloudTrail creator (last 90 days only), else `unknown` with a hint from the name (`test`, `-dev`, `copy`). `unknown` is a finding for the owner to settle, not a reason to delete. Resources AWS services create and maintain (Quick Setup, canaries, Control Tower, CloudTrail and Config buckets, `cf-templates-*`) are listed with their creation date and not reviewed: the account cannot fix them, though an old `cf-templates-*` or `elasticbeanstalk-*` bucket may be a leftover worth deleting.
+
+## Decisions and the baseline
+
+In the report, the owner picks a decision per finding (fix by / accept until / delete by), an owner and a date, then **Copy baseline**. Saved as `baseline.json`, it uses the `aws-iac-team-harness` format and code: each entry tolerates one finding (rule + account:region + ARN) until it expires; a new instance of a rule still shows; an expired entry brings its finding back with the owner's name. The next run with `--baseline` shows only what is new or expired. A person makes these decisions, not the agent.
+
+## Limits
+
+- **S3 reads cannot be measured** without S3 Storage Lens advanced metrics or CloudTrail data events, both paid changes in the account. Buckets get configuration findings only and are never called idle.
+- **Stack membership without CloudFormation access** comes from `aws:cloudformation:stack-name` tags, which CloudFormation does not put on every type (SQS queues get none). An IDLE finding says when this applies.
+- **CloudTrail lookup covers 90 days.** Older resources get owners only from tags or stacks.
+- **Not reviewed:** API Gateway stages, DynamoDB, Step Functions, RDS, IAM, Classic Load Balancers, and EC2 beyond stopped instances, volumes and addresses (Prowler covers the security side of these; Cost Optimization Hub rightsizing and NAT gateways). Say so when asked about them; do not improvise a scan.
+- **An alarm counts** for a function only if it watches `Errors` and has had data: one stuck in `INSUFFICIENT_DATA` for a week while the function ran watches nothing.
+- **Thresholds** (error rate above 10 % on a day, duration at 80 % of the timeout, runtimes deprecating within 180 days) follow Trusted Advisor and live in `scripts/review.py`. The runtime dates are in `references/lambda-runtimes.json`, read from the AWS pages on the date it states; re-read them when that date is old.
+
+What each rule checks, where it comes from, how it compares with Prowler, AWS Config, Security Hub and Powerpipe, and how the rules were proved: `references/coverage.md`.
