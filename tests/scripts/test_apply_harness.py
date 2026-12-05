@@ -6,6 +6,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from terraform_cache import share_plugin_cache
+
+share_plugin_cache()
 REPO = Path(__file__).resolve().parents[2]
 HARNESS = REPO / "skills" / "aws-iac-team-harness"
 APPLY = HARNESS / "scripts" / "apply_harness.py"
@@ -18,7 +21,7 @@ OWNED = ["harness/check.py", "harness/baseline.py", "harness/plan_summary.py", "
          "harness/verify_deployment.py", "harness/.tflint.hcl",
          "harness/checkov/HARNESS_AWS_1.yaml", "harness/checkov/HARNESS_AWS_2.yaml",
          "harness/checkov/HARNESS_AWS_3.yaml", "harness/checkov/HARNESS_AWS_4.yaml",
-         "harness/checkov/HARNESS_AWS_5.yaml"]
+         "harness/checkov/HARNESS_AWS_5.yaml", "harness/checkov/HARNESS_AWS_6.yaml"]
 
 
 def snapshot(root: Path):

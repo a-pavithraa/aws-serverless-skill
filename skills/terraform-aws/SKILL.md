@@ -45,7 +45,7 @@ description: "Use when writing or reviewing Terraform for AWS: module layout, na
 - **Don't** run `terraform apply`, `destroy`, `state` commands, `-target` or `-auto-approve` from an agent session. Apply runs in CI from the approved saved plan. The `aws-iac-team-harness` skill installs the checks and the reference workflow.
 - **Don't** store AWS credentials as GitHub/CI secrets — use OIDC federation
 - **Don't** apply to prod without an approved saved plan. Dev may re-plan and apply on merge, because the pull request's plan is stale by then
-- **Don't** accept "apply only with `-target`" as a working rule. It means a resource has two owners; give each one owner (`terraform-structure.md`)
+- **Don't** accept "apply only with `-target`" as a working rule. It means a resource has two owners; give each one owner (`terraform-structure.md`). The one exception is a first deploy that must create the image repository before an image can exist (`aws-ecs-fargate` → Images); it runs once and then stops
 - **Don't** trust an apply role only for `ref:refs/heads/main` when the job uses an `environment`. Its OIDC `sub` is the environment form
 - **Don't** keep saved plan files as long-lived CI artifacts. They hold sensitive values in cleartext
 - **Don't** use `cancel-in-progress: true` on apply/destroy jobs — cancelling mid-apply corrupts state

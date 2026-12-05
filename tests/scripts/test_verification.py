@@ -311,6 +311,15 @@ class VerifyTest(VerifierCase):
 
         self.assertEqual("FAIL", self.status(report, "alarms"))
 
+    def test_alarm_that_has_never_evaluated_is_unverified_not_pass(self):
+        clients = FakeClients(self.project, code_sha=zip_sha(self.project.zip_bytes),
+                              alarms={"svc-dev-lambda-errors": "INSUFFICIENT_DATA"})
+
+        report = self.verify(clients=clients)
+
+        self.assertEqual("UNVERIFIED", self.status(report, "alarms"))
+        self.assertIn("INSUFFICIENT_DATA", next(c["detail"] for c in report["checks"] if c["id"] == "alarms"))
+
     def test_summary_line_names_counts(self):
         report = self.verify()
 

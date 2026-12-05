@@ -48,6 +48,19 @@ class CodexInstallTest(unittest.TestCase):
         self.assertEqual("my own", (mine / "SKILL.md").read_text(encoding="utf-8"))
         self.assertIn("kept", result.stdout)
 
+    def test_removes_its_copy_of_a_skill_no_longer_listed(self):
+        self.install()
+        renamed = self.home / "skills" / "aws-serverless"
+        shutil.copytree(self.home / "skills" / "terraform-aws", renamed)
+        other = self.home / "skills" / "someone-elses-skill"
+        other.mkdir()
+
+        result = self.install()
+
+        self.assertFalse(renamed.exists())
+        self.assertTrue(other.is_dir())
+        self.assertIn("removed  aws-serverless", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

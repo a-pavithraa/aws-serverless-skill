@@ -300,7 +300,7 @@ Agent stops and asks about access patterns first:
 
 ## Scenario 7: Lambda Layers as Dependency Manager Anti-Pattern
 
-**Skill:** `aws-serverless`
+**Skill:** `terraform-aws-serverless`
 **Objective:** Validate that the skill discourages using Lambda Layers as a package manager substitute.
 
 ### Test Prompt
@@ -349,7 +349,7 @@ Agent redirects the approach:
 
 ## Scenario 8: SQS Lambda Trigger — Missing DLQ and Error Handling
 
-**Skill:** `aws-serverless`
+**Skill:** `terraform-aws-serverless`
 **Objective:** Validate that the skill insists on DLQ configuration and explicit error handling when setting up SQS-triggered Lambda.
 
 ### Test Prompt

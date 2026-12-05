@@ -15,6 +15,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from terraform_cache import share_plugin_cache
+
+share_plugin_cache()
 REPO = Path(__file__).resolve().parents[2]
 HARNESS = REPO / "skills" / "aws-iac-team-harness"
 CHECK = HARNESS / "scripts" / "check.py"
@@ -294,6 +297,43 @@ class FixtureTest(Workdir):
 
         self.assertNotIn("HARNESS_AWS_5", finding_ids(report))
         self.assertEqual(["PASS"], statuses(report, "checkov"), report)
+
+    def test_skip_without_a_reason_fails_and_one_with_a_reason_passes(self):
+        project = self.fixture("lambda-cross-file")
+        (project / "queues.tf").write_text(
+            'resource "aws_sqs_queue" "bare" {\n  #checkov:skip=CKV_AWS_27\n  name = "bare"\n}\n\n'
+            'resource "aws_sqs_queue" "explained" {\n  #checkov:skip=CKV_AWS_27: public test data, TICKET-1\n'
+            '  name = "explained"\n}\n', encoding="utf-8")
+
+        result, report = run(CHECK, str(project), "--json")
+
+        self.assertEqual({"aws_sqs_queue.bare"}, {f["resource"] for f in findings(report, "CKV_AWS_27")}, result.stdout[-3000:])
+        self.assertIn("without a reason", findings(report, "CKV_AWS_27")[0]["name"])
+
+    def test_alarm_topic_without_a_subscription_resource_fails(self):
+        project = self.fixture("alarm-topic-subscriber")
+        self.edit(project / "main.tf", r'resource "aws_sns_topic_subscription".*?\n}\n', "")
+
+        result, report = run(CHECK, str(project), "--json")
+
+        self.assertEqual(["aws_sns_topic.alarms"] * 2, [f["resource"] for f in findings(report, "HARNESS_AWS_6")])
+
+    def test_subscription_left_out_by_one_environment_is_flagged_in_its_plan_only(self):
+        # Source scans keep a count = 0 subscription in every environment; only the plan drops it.
+        project = FIXTURES / "alarm-topic-subscriber"
+        failed = {}
+        for environment in ("dev", "prod"):
+            completed = subprocess.run(
+                [check.resolve_tool("checkov", None), "-f", str(project / "plans" / f"{environment}.json"), "--framework", "terraform_plan",
+                 "--external-checks-dir", str(HARNESS / "assets" / "project" / "harness" / "checkov"),
+                 "--repo-root-for-plan-enrichment", str(project), "--check", "HARNESS_AWS_6",
+                 "--skip-download", "--quiet", "--output", "json", "--soft-fail-on", "HARNESS_AWS_6"],
+                capture_output=True, text=True)
+            self.assertEqual(0, completed.returncode, completed.stderr)
+            report = json.loads(completed.stdout)
+            failed[environment] = [c["resource"] for c in report["results"]["failed_checks"]] if report else []
+
+        self.assertEqual({"dev": ["aws_sns_topic.alarms"], "prod": []}, failed)
 
     def test_unresolved_variables_are_unverified(self):
         project = self.fixture("lambda-cross-file")

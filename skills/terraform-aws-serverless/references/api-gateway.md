@@ -1,42 +1,6 @@
 # API Gateway Reference
 
-## HTTP API vs REST API
-
-> **TL;DR**: Default to HTTP API. Use REST API only when you need WAF, caching, usage plans, or request/response transformation.
-
-| Feature | HTTP API | REST API |
-|---------|----------|----------|
-| **Cost** | ~70% cheaper | Higher |
-| **Latency** | Lower | Higher |
-| **JWT/OIDC auth** | Native | Via Lambda Authorizer |
-| **Lambda Authorizer** | Yes (payload v2.0) | Yes (payload v1.0) |
-| **Cognito authorizer** | Yes (JWT) | Yes (full) |
-| **AWS_IAM auth** | Yes | Yes |
-| **API Keys / Usage Plans** | No | Yes |
-| **WAF integration** | No | Yes |
-| **Response caching** | No | Yes |
-| **Request validation** | No | Yes |
-| **Mapping templates** | No | Yes |
-| **VPC Link** | Yes (NLB/ALB) | Yes (NLB) |
-| **Private endpoints** | No | Yes |
-| **Integrations** | Lambda, HTTP proxy | Lambda, HTTP, AWS services |
-
-### When to Choose Each
-
-**Use HTTP API when:**
-- Building microservice or public Lambda-backed APIs
-- Auth is JWT/OIDC (Cognito, Auth0) or AWS_IAM
-- No need for per-client usage quotas
-- Cost and latency matter
-
-**Use REST API when:**
-- WAF is required (DDoS, SQLi protection)
-- Response caching is needed
-- API key usage plans (quota/throttle per client)
-- Request/response transformation (mapping templates)
-- Private VPC endpoints required
-
----
+The choice between HTTP API and REST API belongs to AWS's `aws-serverless` skill (HTTP front door step). In Terraform, the choice decides the resource family: HTTP API is `aws_apigatewayv2_*`, REST API is `aws_api_gateway_*`. An `aws_wafv2_web_acl_association` attaches only to a REST API stage, so a WAF requirement on an HTTP API means CloudFront with WAF in front of it.
 
 ## Going-Live Checklist
 

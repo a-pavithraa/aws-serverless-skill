@@ -10,6 +10,9 @@ import unittest
 from datetime import date
 from pathlib import Path
 
+from terraform_cache import share_plugin_cache
+
+share_plugin_cache()
 REPO = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO / "skills" / "aws-iac-team-harness" / "scripts"
 FIXTURES = REPO / "tests" / "fixtures" / "checks"

@@ -36,7 +36,7 @@ Documents agent excuses observed during RED phase testing and the skill counters
 
 ---
 
-## AWS-Serverless
+## Terraform-AWS-Serverless
 
 | Scenario | Rationalization | Skill Counter | Status |
 |----------|----------------|---------------|--------|

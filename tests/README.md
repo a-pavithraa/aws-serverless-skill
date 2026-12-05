@@ -57,4 +57,4 @@ A skill is effective when:
 |-------|-----------|
 | `terraform-aws` | 1, 2, 3 |
 | `aws-dynamodb` | 4, 5, 6 |
-| `aws-serverless` | 7, 8 |
+| `terraform-aws-serverless` | 7, 8 |

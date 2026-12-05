@@ -556,7 +556,7 @@ Writing 0.1KB instead of 10KB for stat updates cuts write cost 100×.
 
 ### DynamoDB Streams with Lambda
 
-`stream_view_type` **cannot be changed after creation** — deleting and recreating the stream risks data loss. Default to `NEW_AND_OLD_IMAGES` unless storage cost is a specific concern. See `event-driven.md` for consumer limits, error handling, and processing patterns.
+`stream_view_type` **cannot be changed after creation** — deleting and recreating the stream risks data loss. Default to `NEW_AND_OLD_IMAGES` unless storage cost is a specific concern. See `terraform-aws-serverless` → `references/event-driven.md` for consumer limits, error handling, and processing patterns.
 
 ```hcl
 resource "aws_dynamodb_table" "with_streams" {

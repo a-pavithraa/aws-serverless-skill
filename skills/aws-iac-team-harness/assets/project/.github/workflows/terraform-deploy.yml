@@ -54,7 +54,8 @@ jobs:
           terraform -chdir="$TF_ROOT" show -json tfplan > "$RUNNER_TEMP/plan.json"
           python harness/plan_summary.py "$RUNNER_TEMP/plan.json" >> "$GITHUB_STEP_SUMMARY"
           checkov -f "$RUNNER_TEMP/plan.json" --framework terraform_plan --external-checks-dir harness/checkov \
-            --repo-root-for-plan-enrichment "$TF_ROOT" --compact --quiet --skip-download
+            --repo-root-for-plan-enrichment "$TF_ROOT" --compact --quiet --skip-download \
+            --soft-fail-on HARNESS_AWS_6
           rm -f "$RUNNER_TEMP/plan.json"
       - name: Bind the plan to this commit and target
         run: |

@@ -34,3 +34,16 @@ tests/rendered/
 !tests/fixtures/**/*.tfvars
 __pycache__/
 *.pyc
+
+# aws-account-review fixture build output; snapshots and reports of real accounts never belong here
+tests/fixtures/account-review/sandbox/.build/
+snapshot-*.json
+report*.html
+*.conversation.jsonl
+*.conversation.read
+*.conversation.lock
+*.conversation.poll
+*.serve.json
+
+# Local agent-eval scratch: prompts and run scripts, kept out of the repo
+docs/evidence/agent-eval-2026-11-30/

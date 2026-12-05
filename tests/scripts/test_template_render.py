@@ -15,6 +15,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from terraform_cache import share_plugin_cache
+
+share_plugin_cache()
 REPO = Path(__file__).resolve().parents[2]
 SKILL = REPO / "skills" / "creating-aws-projects"
 TEMPLATE = SKILL / "templates" / "apigw-lambda"
