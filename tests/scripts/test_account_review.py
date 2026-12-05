@@ -3,6 +3,7 @@ tests/fixtures/account-review/snapshots, collected from the planted fixture (san
 
 import contextlib
 import copy
+import html
 import io
 import json
 import random
@@ -12,10 +13,14 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
+import urllib.error
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
+from urllib.parse import parse_qs, urlsplit
 
 from botocore.exceptions import ClientError
 
@@ -29,6 +34,7 @@ import collect  # noqa: E402
 import render  # noqa: E402
 import review  # noqa: E402
 import score  # noqa: E402
+import serve  # noqa: E402
 
 
 def snapshot(name):
@@ -166,7 +172,7 @@ class RecencyTest(unittest.TestCase):
         self.assertEqual((2, 2), (failing["LAMBDA_ERRORS"]["tier"], failing["LAMBDA_NOT_OBSERVED"]["tier"]))
         self.assertIn("last 2026-10-01 (65 day(s) before the snapshot)", failing["LAMBDA_ERRORS"]["detail"])
         page = render.page(report)
-        self.assertIn("failed earlier in that window (most recently 2026-10-01) and still has no alarm", page)
+        self.assertIn("failed earlier in the last 90 days (last on 1 Oct) and still has no alarm", page)
 
 
 class Ec2Test(unittest.TestCase):
@@ -658,6 +664,169 @@ class ReviewFindingsFixTest(unittest.TestCase):
         self.assertNotIn("Linked by", render.reason(alone))
 
 
+class ServeTest(unittest.TestCase):
+    """serve.py: the owner messages the agent from the report; poll hands it over; reply answers into the page."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.report = self.tmp / "report.html"
+        built = review.build(snapshot("admin"))
+        self.report.write_text(render.page(built), encoding="utf-8")
+        self.finding = next(f for f in built["findings"] if f["status"] == "FAIL")
+        started = threading.Event()
+
+        def ready(url, server, stop):
+            self.url, self.server, self.stop = url, server, stop
+            started.set()
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.thread = threading.Thread(target=serve.start, args=(self.report,), kwargs={"ready": ready}, daemon=True)
+            self.thread.start()
+        self.assertTrue(started.wait(10))
+        self.origin = self.url.split("/?")[0]
+
+    def tearDown(self):
+        self.stop.set()
+        self.thread.join(10)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def request(self, path, body=None, **headers):
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(self.origin + path, data=data, method="POST" if data else "GET")
+        for name, value in {"Content-Type": "application/json", "Origin": self.origin,
+                            "X-Review-Token": parse_qs(urlsplit(self.url).query)["t"][0], **headers}.items():
+            if value is not None:
+                req.add_header(name, value)
+        try:
+            with urllib.request.urlopen(req, timeout=10) as response:
+                return response.status, response.read().decode("utf-8")
+        except urllib.error.HTTPError as error:
+            with error:
+                return error.code, error.read().decode("utf-8")
+
+    def poll(self, timeout=0.3):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = serve.poll(self.report, timeout=timeout, every=0.05)
+        return code, json.loads(out.getvalue())
+
+    def ask(self, intent="question", note="why?"):
+        return {"kind": "finding", "finding": f"{self.finding['rule']} {self.finding['arn']}", "intent": intent, "note": note}
+
+    def conversation(self):
+        status, body = self.request("/conversation")
+        self.assertEqual(200, status)
+        return json.loads(body)
+
+    def test_the_served_page_has_the_agent_panel_and_the_file_alone_does_not_show_it(self):
+        status, page = self.request("/?t=" + parse_qs(urlsplit(self.url).query)["t"][0])
+        self.assertEqual(200, status)
+        self.assertIn("<script>window.REVIEW_AGENT = {", page)
+        self.assertNotIn("<script>window.REVIEW_AGENT = {", self.report.read_text(encoding="utf-8"))
+        self.assertIn('<aside id="agent-panel" aria-label="Conversation with the agent" hidden>', page)  # the script shows it
+        self.assertIn('class="btn agent send-baseline" type="button" hidden', page)
+        self.assertIn('data-intent="fix">Suggest a fix</button>', page)
+        self.assertEqual(403, self.request("/")[0])
+        self.assertEqual(403, self.request("/?t=wrong")[0])
+        self.assertEqual(403, self.request("/conversation", **{"X-Review-Token": "wrong"})[0])
+
+    def test_a_message_reaches_the_agent_once_and_its_answer_reaches_the_page(self):
+        sent = {"text": "  Start with the worst one. ", "items": [self.ask(note="  Did a retry finish it? "), self.ask("fix", "")]}
+        self.assertEqual(200, self.request("/send", sent)[0])
+        [entry] = self.conversation()["entries"]
+        self.assertEqual(0, self.conversation()["seen"])  # sent, not yet seen
+        code, out = self.poll()
+        self.assertEqual(0, code)
+        [message] = out["messages"]
+        self.assertEqual(("owner", "Start with the worst one."), (message["from"], message["text"]))
+        self.assertEqual([("question", "Did a retry finish it?", self.finding["title"]), ("fix", "", self.finding["title"])],
+                         [(i["intent"], i["note"], i["title"]) for i in message["items"]])
+        self.assertEqual(entry["seq"], self.conversation()["seen"])  # the page shows it as seen
+        self.assertEqual(3, self.poll()[0])  # read once; the next poll waits for something new
+        with contextlib.redirect_stdout(io.StringIO()):
+            serve.main(["reply", str(self.report), "--text", "It retried and failed.", "--to", str(entry["seq"])])
+        answer = self.conversation()["entries"][-1]
+        self.assertEqual(("agent", entry["seq"], "It retried and failed."), (answer["from"], answer["to"], answer["text"]))
+        self.assertEqual(3, self.poll()[0])  # the agent's own answer does not wake it
+        with self.assertRaises(SystemExit):
+            serve.reply(self.report, "to nothing", to=99)
+
+    def test_decisions_arrive_in_the_baseline_format(self):
+        entry = {"id": self.finding["rule"], "root": "111122223333:us-west-2", "resource": self.finding["arn"],
+                 "owner": "team-a", "reason": "accept until: migrating, TICKET-1", "expires": "2027-01-31"}
+        self.assertEqual(200, self.request("/send", {"text": "", "items": [{"kind": "decisions", "findings": [entry]}]})[0])
+        self.assertEqual([entry], self.poll()[1]["messages"][0]["items"][0]["findings"])
+
+    def test_selected_text_arrives_with_where_it_is_and_the_note(self):
+        finding = f"{self.finding['rule']} {self.finding['arn']}"
+        notes = [{"kind": "annotation", "quote": " Nobody is" + chr(10) + " alerted ", "where": "Start here", "finding": "", "note": " Why? "},
+                 {"kind": "annotation", "quote": "no alarm", "where": "All findings", "finding": finding, "note": "Which one?"}]
+        self.assertEqual(200, self.request("/send", {"text": "", "items": notes})[0])
+        self.assertEqual([("Nobody is alerted", "Why?", ""), ("no alarm", "Which one?", finding)],
+                         [(i["quote"], i["note"], i["finding"]) for i in self.poll()[1]["messages"][0]["items"]])
+        for bad in ({**notes[0], "note": " "}, {**notes[0], "quote": ""}, {**notes[0], "quote": "x" * 1001},
+                    {**notes[1], "finding": "IDLE arn:aws:sqs:us-west-2:1:invented"}, {**notes[0], "run": "aws s3 rb"}):
+            with self.subTest(bad=str(bad)[:60]):
+                self.assertEqual(400, self.request("/send", {"text": "", "items": [bad]})[0])
+
+    def test_ask_why_sits_only_on_the_unalerted_failures_and_the_agents_conclusions(self):
+        page = self.report.read_text(encoding="utf-8")
+        buttons = re.findall(r'class="btn agent ask-why" type="button" hidden data-quote="([^"]*)" data-finding="([^"]*)"', page)
+        self.assertEqual(1, len(buttons))  # this report has no conclusions; BriefTest covers theirs
+        header = page.split("<h1>", 1)[1].split("</header>", 1)[0]
+        self.assertIn("ask-why", header.split('<tr class="t1">', 1)[1].split("</tr>", 1)[0])
+        quote, finding = buttons[0]
+        self.assertIn("failing, nobody alerted", html.unescape(quote))
+        note = {"kind": "annotation", "quote": html.unescape(quote), "where": "Report headline", "finding": html.unescape(finding),
+                "note": "Why does the report say this? What is it based on, and what would change it?"}
+        self.assertEqual(200, self.request("/send", {"text": "", "items": [note]})[0])
+
+    def test_the_page_knows_whether_a_poll_is_waiting(self):
+        self.assertFalse(self.conversation()["listening"])
+        waiting = threading.Thread(target=self.poll, kwargs={"timeout": 1.5})
+        waiting.start()
+        time.sleep(0.5)
+        self.assertTrue(self.conversation()["listening"])
+        waiting.join(10)
+        self.assertFalse(self.conversation()["listening"])  # an ended poll leaves nothing behind
+
+    def test_checks_can_go_to_the_agent_and_changes_cannot(self):
+        page = self.report.read_text(encoding="utf-8")
+        lines = re.findall(r'<div class="cmdline">(.*?)</div>', page)
+        checks = [x for x in lines if "run-check" in x]
+        self.assertTrue(checks)
+        self.assertFalse([x for x in lines if "run-check" in x and not x.startswith(("<span class=small>Check</span>", "<code>"))])
+        self.assertTrue(all("run-check" not in x for x in lines if "put-" in x or "delete" in x or "set-" in x))
+        for container in re.findall(r'(?:<li|<details class="task fold"[^>]*?) data-finding="([^"]*)"', page):
+            rule, _, arn = html.unescape(container).partition(" ")
+            self.assertIn((rule, arn), serve.findings_in(page))
+
+    def test_only_the_page_may_send_and_only_about_findings_in_the_report(self):
+        good = {"text": "", "items": [self.ask()]}
+        entry = {"id": self.finding["rule"], "root": "r", "resource": self.finding["arn"], "owner": "", "reason": "x",
+                 "expires": "2027-01-31"}
+        for body, headers, status in (
+                (good, {"Origin": "http://evil.example"}, 403), (good, {"Origin": None}, 403),
+                (good, {"X-Review-Token": "wrong"}, 403), (good, {"Host": "evil.example"}, 403),
+                ({"text": "", "items": [{**self.ask(), "finding": "IDLE arn:aws:sqs:us-west-2:1:invented"}]}, {}, 400),
+                ({"text": "", "items": [self.ask(note=" ")]}, {}, 400), ({"text": " ", "items": []}, {}, 400),
+                ({"text": "", "items": [{**self.ask(), "run": "aws sqs purge-queue"}]}, {}, 400),
+                ({"text": "", "items": [self.ask("apply")]}, {}, 400),
+                ({"text": "", "items": [{"kind": "decisions", "findings": [entry]}]}, {}, 400),
+                ({"text": "x", "items": [], "command": "aws s3 rb"}, {}, 400),
+                ({"text": "x", "items": [self.ask()] * 51}, {}, 400)):
+            with self.subTest(body=str(body)[:60], headers=headers):
+                self.assertEqual(status, self.request("/send", body, **headers)[0])
+        self.assertEqual([], self.poll()[1]["messages"])
+
+    def test_poll_says_when_the_report_is_not_served(self):
+        self.stop.set()
+        self.thread.join(10)
+        code, out = self.poll(timeout=0)
+        self.assertEqual((3, []), (code, out["messages"]))
+        self.assertIn("not being served", out["why"])
+
+
 class StandaloneSkillTest(unittest.TestCase):
     def test_the_skill_runs_without_the_harness_beside_it(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -707,6 +876,11 @@ class BriefTest(unittest.TestCase):
         self.assertIn("Who gets the call if arv-desk stops at 2 a.m.?", page)
         self.assertIn("What the agent concluded", render.summary(report))
         self.assertNotIn("What the agent concluded", render.page(plain))
+        brief = page.split("What the agent concluded", 1)[1].split("Do these first")[0]
+        [(quote, finding)] = re.findall(r'data-quote="([^"]*)" data-finding="([^"]*)">Ask why</button>', brief)
+        self.assertTrue(html.unescape(quote).startswith("Nothing alerts when arv-desk-jobs backs up."))
+        rule, _, arn = html.unescape(finding).partition(" ")
+        self.assertIn((rule, arn), serve.findings_in(page))  # the conclusion's evidence, so the agent starts there
 
     def test_bad_decisions_are_refused(self):
         plain = review.build(snapshot("admin"))
@@ -926,24 +1100,39 @@ class RenderTest(unittest.TestCase):
             self.assertIn(f'id="a-{render.anchor(rule)}"', page)
         self.assertEqual(len(report["findings"]), page.count('<details class="row fold"'))
 
+    def test_every_link_in_the_page_has_a_target(self):
+        page = render.page(review.build(snapshot("admin")))
+        ids = set(re.findall(r' id="([^"]+)"', page))
+        targets = set(re.findall(r'href="#([^"]+)"', page))
+        self.assertIn(f'a-{render.anchor("IDLE")}', targets)
+        self.assertEqual(set(), {html.unescape(t) for t in targets} - {html.unescape(i) for i in ids})
+
     def test_headline_names_the_latest_failure_and_counts_agree(self):
         report = review.build(snapshot("admin"))
         open_ = report["findings"]
         latest = max((f for f in open_ if f["tier"] == 1), key=lambda f: (f["last_seen"], f["name"]))
-        head, sub = render.verdict(open_, report)
-        self.assertIn(f'>{latest["name"]}', head)
-        self.assertIn(latest["last_seen"], head)
+        head, last, _ = render.verdict(open_, report)
+        self.assertIn(f'>{latest["name"]}', last)
+        self.assertIn(render.short(latest["last_seen"], report["collected_at"]), last)
+        self.assertEqual("5 resources failing, nobody alerted", head)
         idle = render.idle_counts(open_)[0]
         page = render.page(report)
-        self.assertIn(f"{idle} look idle or empty", sub)
+        header = page.split("<header>", 1)[1].split("</header>", 1)[0]
+        self.assertIn("<h1>AWS account review</h1>", header)
+        self.assertIn("as role sandbox ·", header)
+        self.assertNotIn(report["caller"], page)  # the page says it is private; it must not print who read it
+        self.assertIn(f'<caption>{head}</caption>', header)
+        self.assertIn(f'data-tier="5"><span class="sw" style="background:var(--t5)"></span>Idle</button></th>'
+                      f'<td class="num">{idle}</td>', header)
         self.assertIn(f'<div class="ratio">{idle} of', page)
         self.assertIn(f"{idle} idle or empty:", page)
         self.assertIn(f'<div id="rows" data-page="{render.PAGE["findings"]}">', page)  # 26 findings: more than a page
         alone = [f for f in open_ if f["arn"] == latest["arn"]]
-        head = render.verdict(alone, report)[0]
-        self.assertIn("Nobody is alerted when it fails.", head)
-        self.assertTrue("days since" in head if len(latest["days"]) > 1 else latest["last_seen"] in head, head)
-        self.assertEqual("the day before this review", render.ago("2026-12-03", "2026-12-04"))
+        head, last, _ = render.verdict(alone, report)
+        self.assertEqual("1 resource failing, nobody alerted", head)
+        self.assertTrue("days since" in last if len(latest["days"]) > 1 else "Most recent:" in last, last)
+        self.assertEqual(("an IAM user", "the root user"), (render.caller_kind("arn:aws:iam::1:user/jo"),
+                                                             render.caller_kind("arn:aws:iam::1:root")))
         self.assertEqual("15 Sep 2025", render.short("2025-09-15", "2026-12-04"))
 
     def test_summary_matches_the_page_and_stays_small(self):
@@ -992,7 +1181,7 @@ class RenderTest(unittest.TestCase):
         self.assertEqual("DLQ_HAS_MESSAGES", orders["first"]["rule"])  # a failure leads its tier
         page = render.page(report)
         self.assertIn('paint-order="stroke">failures</text>', page)
-        self.assertIn("Last failure seen 2026-12-05", page)
+        self.assertIn("held failed messages on 5 Dec.", page)
 
     def test_sparklines_survive_flat_single_and_empty_series(self):
         for values in ([0.0] * 90, [5.0], []):

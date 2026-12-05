@@ -15,7 +15,7 @@ from html import escape, unescape
 
 TIERS = {
     1: ("Failing, nobody alerted", "Failed in the last 7 days, and nobody is alerted."),
-    2: ("Nobody would be alerted", "Running with traffic, but a failure would go unnoticed; some failed earlier in the window."),
+    2: ("Nobody would be alerted", "Running with traffic; a failure would go unnoticed."),
     3: ("Failing, alert routed", "An alarm routes to a confirmed subscriber; check someone acted on it."),
     4: ("Configuration", "Costs money or hides problems; not urgent."),
     5: ("Idle", "No traffic, no trigger, no stack. Confirm with the owner before deleting."),
@@ -35,19 +35,19 @@ ACTIONS = {
     "SFN_FAILED": "Find why state machine executions failed",
     "APIGW_5XX": "Find why APIs answer with server errors",
     "STREAM_ITERATOR_AGE": "Find why stream consumers fall behind",
-    "SFN_NOT_OBSERVED": "Add a failed-execution alarm someone receives to state machines",
-    "APIGW_NOT_OBSERVED": "Add a 5xx alarm someone receives to APIs",
+    "SFN_NOT_OBSERVED": "Add a failed-execution alarm to state machines",
+    "APIGW_NOT_OBSERVED": "Add a 5xx alarm to APIs",
     "STREAM_NO_FAILURE_HANDLING": "Stop failing records from blocking streams",
-    "EVENTS_NOT_OBSERVED": "Add a delivery-failure alarm someone receives to EventBridge rules",
-    "CONNECT_NOT_OBSERVED": "Add an alarm someone receives to the contact center",
+    "EVENTS_NOT_OBSERVED": "Add a delivery-failure alarm to EventBridge rules",
+    "CONNECT_NOT_OBSERVED": "Add an alarm to the contact center",
     "EVENTS_TARGET_NO_DLQ": "Give EventBridge targets a dead-letter queue",
     "CONNECT_FLOW_LOGS": "Turn on contact flow logs",
     "LAMBDA_THROTTLES": "Give throttled functions room",
-    "LAMBDA_NOT_OBSERVED": "Add an alarm someone receives to running functions",
-    "DLQ_NOT_OBSERVED": "Add an alarm someone receives to dead-letter queues",
-    "ECS_NOT_OBSERVED": "Add an alarm someone receives to running services",
-    "SQS_NOT_OBSERVED": "Add a backlog alarm someone receives to running queues",
-    "ELB_NOT_OBSERVED": "Add an error alarm someone receives to load balancers",
+    "LAMBDA_NOT_OBSERVED": "Add an alarm to running functions",
+    "DLQ_NOT_OBSERVED": "Add an alarm to dead-letter queues",
+    "ECS_NOT_OBSERVED": "Add an alarm to running services",
+    "SQS_NOT_OBSERVED": "Add a backlog alarm to running queues",
+    "ELB_NOT_OBSERVED": "Add an error alarm to load balancers",
     "LAMBDA_TIMEOUT_PRESSURE": "Check functions that run close to their timeout",
     "LAMBDA_ASYNC_FAILURE": "Catch events that still fail after retries",
     "LAMBDA_RUNTIME": "Move functions off deprecated runtimes",
@@ -80,23 +80,27 @@ SEVERITY_CLASS = {"Critical": "t1", "High": "t2", "Medium": "t3", "Low": "t4"}
 
 CSS = """
 :root{--paper:#eef2f1;--sheet:#fff;--ink:#14212b;--muted:#596872;--line:#d3dbde;--act:#0e5e6f;--wash:#f6f8f8;
---t1:#c21f32;--t2:#d9622b;--t3:#b7871a;--t4:#44718f;--t5:#6e8b57;--t0:#7357a6;--none:#a9b4b9;
+--t1:#c21f32;--t2:#d9622b;--t3:#b7871a;--t4:#44718f;--t5:#6e8b57;--t0:#6b777d;--none:#a9b4b9;
 --head:"Bahnschrift","DIN Alternate","DIN 2014","Barlow Semi Condensed","Arial Narrow",sans-serif;
 --body:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;--mono:"Cascadia Mono",Consolas,ui-monospace,monospace}
 *{box-sizing:border-box}html{background:var(--paper)}
 body{margin:0;font:15px/1.5 var(--body);color:var(--ink)}
 .wrap{max-width:1180px;margin:0 auto;padding:0 28px}
 header{background:var(--sheet);border-bottom:1px solid var(--line);padding:22px 0 0}
-.where{color:var(--muted);font-size:13px;margin:0}
-h1{font:600 clamp(26px,3.4vw,38px)/1.12 var(--head);letter-spacing:-.01em;margin:8px 0 6px;max-width:30em}
-h1 a{color:inherit;text-decoration-thickness:2px;text-underline-offset:5px}
-.sub{color:var(--muted);margin:0 0 16px;max-width:62em}
+.where{color:var(--muted);font-size:14px;margin:0 0 16px;max-width:62em}
+table.summary{border:0;background:none;margin:0 0 14px;font-variant-numeric:tabular-nums}
+.summary caption{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.summary th,.summary td{background:none;border-bottom:1px solid var(--line);padding:7px 12px 7px 0;text-align:left;vertical-align:baseline;font:400 15px/1.45 var(--body);color:var(--ink)}
+.summary thead th{font-size:12px;color:var(--muted);padding-top:0}.summary thead th.num{text-align:right;padding-right:20px}
+.summary td.num{font:600 17px/1.3 var(--head);text-align:right;padding-right:20px;width:4em}
+.summary tbody th{white-space:nowrap;width:1%}.summary tbody th button{border:0;background:none;padding:0;font:inherit;color:var(--ink);
+cursor:pointer;display:flex;gap:8px;align-items:center}.summary tbody th button:hover{text-decoration:underline}
+.summary tr.t1 th{font-weight:600}.summary tr.t1 td.num{color:var(--t1)}
+h1{font:600 clamp(24px,2.6vw,30px)/1.15 var(--head);letter-spacing:-.005em;margin:4px 0 4px}
 .triage{display:block;width:100%;height:22px;border-radius:3px;overflow:hidden}
-.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 0;padding:0;list-style:none}
-.legend button{border:0;background:none;padding:2px 0;font:14px var(--body);color:var(--ink);cursor:pointer;display:flex;gap:7px;align-items:center}
-.legend button:hover span.n{text-decoration:underline}.legend .n{font:600 16px var(--head)}
 .sw{width:11px;height:11px;border-radius:2px;display:inline-block;flex:none}
-nav.tabs{display:flex;gap:4px;margin-top:18px;overflow-x:auto}
+nav.tabs{display:flex;flex-wrap:wrap;gap:0 4px;margin-top:18px}
+.panel details,.panel section{scroll-margin-top:12px}
 nav.tabs button{font:500 15px var(--head);letter-spacing:.01em;border:0;background:none;color:var(--muted);padding:10px 14px 11px;
 border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
 nav.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--act)}
@@ -128,9 +132,9 @@ background:#f1f4f5;border:1px solid var(--line);white-space:nowrap}
 .pill.t4{border-color:var(--t4);color:var(--t4)}.pill.t5{border-color:var(--t5);color:#55703f}.pill.t0{border-color:var(--t0);color:var(--t0)}
 .pill.recent{background:#fff3df;border-color:#e6b467}
 .cell{font-size:13px;white-space:nowrap}.cell.ok{color:#55703f}.cell.gap{color:#a6461a;font-weight:600}
-.cell.unknown{color:var(--t0)}.cell.na{color:var(--none)}
+.cell.unknown{color:var(--t0)}.cell.na{color:var(--muted)}
 .brief{border:1px solid #c9b8e6;background:#faf7ff;padding:14px 18px;margin:0 0 26px}
-.brief h3{margin:14px 0 4px}.brief p{margin:4px 0;max-width:62em}.brief .by{font-size:12px;color:var(--muted)}
+.brief h3{margin:14px 0 4px}.brief .k{display:inline-block;min-width:5.5em;font-size:12px;color:var(--muted)}.brief p{margin:4px 0;max-width:62em}.brief .by{font-size:13px;line-height:1.6;color:var(--muted)}
 .scope{background:#eef6f8;border:1px solid #b9d7de;padding:8px 12px;margin:10px 0 0;font-size:14px;max-width:62em}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--none);flex:none;margin-top:6px}
 .dot.t1{background:var(--t1)}.dot.t2{background:var(--t2)}.dot.t3{background:var(--t3)}
@@ -154,7 +158,7 @@ details.task[open]>summary,details.wl[open]>summary{border-bottom:1px solid var(
 .body{padding:6px 18px 18px}.body>p{max-width:62em}
 .steps{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px;margin:14px 0}
 .step{background:var(--wash);border:1px solid var(--line);padding:12px 14px}.step p{margin:0 0 8px}
-.cmdline{margin:3px 0}.cmdline .small{display:inline-block;min-width:4.2em;margin-right:4px}
+.cmdline{margin:3px 0;display:flex;gap:6px;align-items:center}.cmdline{align-items:flex-start}.cmdline code{flex:1;min-width:0;word-break:normal}.cmdline code span{display:inline-block;max-width:100%;overflow-wrap:anywhere}.cmdline .btn{flex:none}.cmdline .small{display:inline-block;min-width:4.2em;margin-right:4px}
 .warn{font-size:13px;color:#7a4a00;background:#fff6e6;border:1px solid #f0d19a;padding:6px 10px;margin:10px 0}
 .body table,.wl table{border:0;border-bottom:1px solid var(--line)}
 .flow{overflow-x:auto;margin:12px 0}.flow svg{display:block}
@@ -193,6 +197,46 @@ details.row>summary>*:nth-child(n+2){grid-column:3}.row-body{grid-template-colum
 .tools input[type=search]{min-width:0;width:100%}}
 @media print{nav.tabs,.tools,.decide,.pager,button{display:none}.js .panel{display:block}
 [data-page]>tr[hidden]{display:table-row}[data-page]>details[hidden]{display:block}}
+.agent-acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.agent-acts[hidden]{display:none}
+details.row.queued>summary{box-shadow:inset 3px 0 0 var(--act)}
+body.agent-on{padding-right:min(400px,38vw)}
+#agent-panel{position:fixed;top:0;right:0;bottom:0;width:min(400px,38vw);z-index:20;display:flex;flex-direction:column;
+background:var(--sheet);border-left:1px solid var(--line);box-shadow:-6px 0 18px rgba(20,33,43,.06)}
+#agent-panel[hidden],#ask-pop[hidden],#agent-toggle[hidden],#annotate[hidden]{display:none}
+.ask-why{font-size:12px;padding:1px 9px;margin-left:6px;vertical-align:1px;color:var(--act);border-color:#b4d0d6}
+#annotate{position:absolute;z-index:29;padding:3px 10px;box-shadow:0 4px 12px rgba(20,33,43,.2)}
+.ap-head{display:flex;align-items:center;gap:9px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.ap-head h2{font:600 18px var(--head);margin:0;flex:1}.ap-head .ap-live{flex:none}
+.ap-live{width:9px;height:9px;border-radius:50%;background:var(--none)}.ap-live.on{background:var(--t5)}.ap-live.idle{background:var(--t3)}.ap-live.off{background:var(--t1)}
+.ap-state{flex:1 1 100%;order:3;margin-top:-4px}.ap-head{flex-wrap:wrap}
+.ap-log{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;background:var(--wash)}
+.ap-empty{color:var(--muted);font-size:13px;margin:0}
+.starters{display:grid;gap:6px;margin-top:4px}.starters .btn{text-align:left;color:var(--act);border-color:#b4d0d6}
+.msg{max-width:94%;padding:9px 12px;border-radius:10px;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.owner{align-self:flex-end;background:#e1eef0;border:1px solid #c3d9de;border-bottom-right-radius:3px}
+.msg.agent{align-self:flex-start;background:var(--sheet);border:1px solid var(--line);border-bottom-left-radius:3px}
+.msg ul{margin:6px 0 0;padding-left:18px;white-space:normal}.msg li{margin:2px 0}
+.msg .meta{display:block;font-size:11.5px;color:var(--muted);margin-top:6px;white-space:normal}
+.msg .meta.answered{color:var(--act);font-weight:600}
+.ap-compose{border-top:1px solid var(--line);padding:12px 16px 14px;display:grid;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips:empty{display:none}
+.chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;font-size:12.5px;padding:2px 3px 2px 10px;
+border:1px solid #b4d0d6;border-radius:999px;background:#eef6f7;color:var(--act)}
+.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip button{border:0;background:none;color:inherit;font-size:15px;line-height:1;padding:0 5px;border-radius:50%}
+.chip button:hover{background:#d5e7ea}
+.ap-compose textarea,#ask-pop textarea{display:block;width:100%;height:76px;margin:0;padding:8px 10px;font:14px/1.45 var(--body);
+border:1px solid var(--line);border-radius:6px;resize:vertical}
+.ap-send{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.ap-preview{margin:0}.ap-preview summary{color:var(--muted)}
+.ap-preview pre{max-height:30vh;overflow:auto;margin:6px 0 0;padding:10px;font:11.5px/1.4 var(--mono);white-space:pre-wrap;
+background:var(--wash);border:1px solid var(--line);border-radius:6px}
+#agent-toggle{position:fixed;right:18px;bottom:18px;z-index:21;box-shadow:0 4px 14px rgba(20,33,43,.2)}
+#ask-pop{position:absolute;z-index:30;width:340px;display:grid;gap:8px;padding:12px;background:var(--sheet);
+border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 28px rgba(20,33,43,.2)}
+#ask-what{font-size:13px;font-weight:600}
+@media(max-width:1000px){body.agent-on{padding-right:0}#agent-panel{top:auto;width:100%;height:65vh;border-left:0;border-top:1px solid var(--line)}}
+@media print{#agent-panel,#agent-toggle,#ask-pop,#annotate,.agent-acts{display:none}body.agent-on{padding-right:0}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important}}
 """
 
@@ -238,10 +282,14 @@ function reveal(id){
     if (node.parentElement && node.parentElement.pager) node.parentElement.pager.show(node);
     if (node.tagName === 'DETAILS') node.open = true;
   }
-  if (!el.classList.contains('panel')) el.scrollIntoView({block: 'start'});
+  // The header is tall: a panel opened from the top would start below the fold and look like nothing happened.
+  (el.classList.contains('panel') ? document.querySelector('nav.tabs') : el).scrollIntoView({block: 'start'});
 }
 tabs.forEach((t, i) => {
-  t.addEventListener('click', () => { activate(t.dataset.panel); history.replaceState(null, '', '#' + t.dataset.panel); });
+  t.addEventListener('click', () => {
+    if (t.dataset.panel === 'findings') showAll();  // the tab promises every finding; a filter set from elsewhere would hide most
+    activate(t.dataset.panel); history.replaceState(null, '', '#' + t.dataset.panel);
+  });
   t.addEventListener('keydown', e => {
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!step) return;
     const next = tabs[(i + step + tabs.length) % tabs.length]; next.focus(); next.click();
@@ -272,9 +320,12 @@ function filter(){
     if (ok) { delete row.dataset.out; shown++; } else row.dataset.out = '1';
   });
   document.getElementById('shown').textContent = shown + ' of ' + rows.children.length + ' shown';
+  document.getElementById('show-all').hidden = !(q || tierFilter.value || typeFilter.value);
   if (rows.pager) rows.pager.reset();  // short lists have no pager
 }
 [search, tierFilter, typeFilter].forEach(el => el.addEventListener('input', filter));
+function showAll(){ search.value = tierFilter.value = typeFilter.value = ''; filter(); }
+document.getElementById('show-all').addEventListener('click', showAll);
 document.querySelectorAll('button[data-tier]').forEach(b => b.addEventListener('click', () => {
   tierFilter.value = b.dataset.tier; search.value = ''; typeFilter.value = ''; filter(); reveal('findings');
 }));
@@ -301,7 +352,7 @@ document.querySelectorAll('#rows .decide').forEach(box => ['input', 'change'].fo
   const row = box.closest('details.row');
   if (row.querySelector('select').value) mark(row, 'Draft, not saved', 'draft'); else mark(row, '', '');
 })));
-document.querySelectorAll('.copy-baseline').forEach(button => button.addEventListener('click', () => {
+function decisions(done){
   const entries = [], missing = [];
   [...rows.children].forEach(row => {
     const select = row.querySelector('select');
@@ -312,13 +363,200 @@ document.querySelectorAll('.copy-baseline').forEach(button => button.addEventLis
     if (!owner || !until) { missing.push(row.dataset.resource); mark(row, 'Needs an owner and a date', 'draft'); return; }
     entries.push({id: row.dataset.id, root: root, resource: row.dataset.resource, owner: owner,
                   reason: select.value + (note ? ': ' + note : ''), expires: until});
-    mark(row, 'Copied: save as baseline.json', 'copied');
+    mark(row, done, 'copied');
   });
   entries.sort((a, b) => (a.id + a.resource).localeCompare(b.id + b.resource));
-  document.querySelectorAll('.status').forEach(s => s.textContent = entries.length + ' decision(s) copied; save them as baseline.json' +
-    (missing.length ? '. ' + missing.length + ' skipped because owner or date is empty' : ''));
+  return [entries, missing.length ? '. ' + missing.length + ' skipped because owner or date is empty' : ''];
+}
+function status(text){ document.querySelectorAll('.status').forEach(s => s.textContent = text); }
+document.querySelectorAll('.copy-baseline').forEach(button => button.addEventListener('click', () => {
+  const [entries, skipped] = decisions('Copied: save as baseline.json');
+  status(entries.length + ' decision(s) copied; save them as baseline.json' + skipped);
   copyText(JSON.stringify({findings: entries}, null, 2) + '\\n', button);
 }));
+// Served by serve.py: an Agent panel. Findings and decisions are added to a message; the owner sends it; the agent
+// reads it when it next checks and answers into the panel. Without serve.py none of this shows.
+const agent = window.REVIEW_AGENT;
+if (agent) {
+  const $ = id => document.getElementById(id);
+  const panel = $('agent-panel'), toggle = $('agent-toggle'), log = panel.querySelector('.ap-log');
+  const chips = panel.querySelector('.chips'), text = $('ap-text'), sendButton = $('ap-send');
+  const preview = panel.querySelector('.ap-preview pre'), pop = $('ask-pop'), note = $('ask-note');
+  const intents = {explain: 'Explain', fix: 'Suggest a fix', question: 'Ask'};
+  const short = arn => arn.split(/[:/]/).pop();
+  const queue = [];
+  let pending = null, shown = '';
+  function el(tag, cls, content){ const e = document.createElement(tag); if (cls) e.className = cls; if (content) e.textContent = content; return e; }
+  function open(on){
+    panel.hidden = !on; toggle.hidden = on; document.body.classList.toggle('agent-on', on);
+    if (on) log.scrollTop = log.scrollHeight;
+  }
+  function message(){ return {text: text.value.trim(), items: queue.map(q => q.item)}; }
+  function draw(){
+    chips.replaceChildren(...queue.map((q, i) => {
+      const chip = el('span', 'chip'), remove = el('button', '', '×');
+      remove.type = 'button'; remove.setAttribute('aria-label', 'Remove ' + q.label);
+      remove.addEventListener('click', () => { queue.splice(i, 1); draw(); });
+      chip.append(el('span', '', q.label), remove); chip.title = q.label; return chip;
+    }));
+    const queued = new Set(queue.filter(q => q.row).map(q => q.row));
+    document.querySelectorAll('details.row').forEach(row => row.classList.toggle('queued', queued.has(row)));
+    sendButton.textContent = 'Send to agent' + (queue.length ? ' (' + queue.length + ')' : '');
+    sendButton.disabled = !queue.length && !text.value.trim();
+    toggle.textContent = 'Agent' + (queue.length ? ' (' + queue.length + ' to send)' : '');
+    preview.textContent = JSON.stringify(message(), null, 2);
+    panel.querySelector('.ap-preview summary').textContent = 'What the agent gets (' + queue.length + ' item' + (queue.length === 1 ? '' : 's') + ')';
+  }
+  function add(entry){
+    const same = queue.findIndex(q => q.key === entry.key);
+    if (same >= 0) queue.splice(same, 1, entry); else queue.push(entry);
+    draw(); open(true);
+  }
+  function close(){ pop.hidden = true; pending = null; }
+
+  document.querySelectorAll('.agent').forEach(e => e.hidden = false);
+  document.querySelectorAll('.agent-acts .ask').forEach(button => button.addEventListener('click', () => {
+    const row = button.closest('details.row'), intent = button.dataset.intent;
+    const request = row.querySelector('textarea[id^="i-"]');
+    pending = {row, intent, request};
+    $('ask-what').textContent = intents[intent] + ': ' + row.querySelector('summary b').textContent + ', ' + short(row.dataset.resource);
+    note.placeholder = intent === 'question'
+      ? 'Your question' + (request ? ' (leave empty to send the investigation request)' : '')
+      : 'Anything the agent should know (optional)';
+    show(button.getBoundingClientRect());
+  }));
+  function show(box){
+    note.value = ''; $('ask-status').textContent = '';
+    pop.style.top = (box.bottom + window.scrollY + 6) + 'px';
+    pop.style.left = Math.max(8, Math.min(box.left, document.documentElement.clientWidth - 356)) + window.scrollX + 'px';
+    pop.hidden = false; note.focus();
+  }
+  // Point and annotate: select any text in the report, then Annotate sends the quote, where it is and a note.
+  const mark = $('annotate'), inReport = n => n && !panel.contains(n) && !pop.contains(n) && document.body.contains(n);
+  function selected(){
+    const sel = window.getSelection(), quote = sel.toString().replace(/\\s+/g, ' ').trim();
+    if (!quote || !sel.rangeCount || !inReport(sel.anchorNode) || !inReport(sel.focusNode)) return null;
+    const range = sel.getRangeAt(0), node = range.commonAncestorContainer;
+    return {quote: quote.slice(0, 1000), range, at: node.nodeType === 1 ? node : node.parentElement};
+  }
+  document.addEventListener('selectionchange', () => { if (!selected()) mark.hidden = true; });
+  ['mouseup', 'keyup'].forEach(type => document.addEventListener(type, () => setTimeout(() => {
+    const hit = selected();
+    if (!hit) return;
+    const box = hit.range.getBoundingClientRect();
+    mark.style.top = (box.bottom + window.scrollY + 4) + 'px';
+    mark.style.left = Math.min(box.right, document.documentElement.clientWidth - 110) + window.scrollX + 'px';
+    mark.hidden = false;
+  })));
+  mark.addEventListener('mousedown', e => e.preventDefault());  // keep the selection
+  mark.addEventListener('click', () => {
+    const hit = selected();
+    mark.hidden = true;
+    if (!hit) return;
+    annotate('Annotate', hit.quote, hit.at, '', hit.range.getBoundingClientRect());
+  });
+  function annotate(verb, quote, at, finding, box){
+    const section = at.closest('.panel'), row = at.closest('details.row'), tab = section && $('tab-' + section.id);
+    pending = {row, annotation: {quote, where: tab ? tab.firstChild.textContent : at.closest('header') ? 'Report headline' : 'Report',
+               finding: finding || (row ? row.dataset.id + ' ' + row.dataset.resource : at.closest('[data-finding]')?.dataset.finding || '')}};
+    $('ask-what').textContent = verb + ': “' + (quote.length > 90 ? quote.slice(0, 90) + '…' : quote) + '”';
+    note.placeholder = 'Your question (leave empty to ask why the report says this)';
+    show(box);
+  }
+  document.querySelectorAll('.run-check').forEach(button => button.addEventListener('click', () => {
+    const at = button.closest('details.row, [data-finding], .panel'), row = button.closest('details.row');
+    const finding = row ? row.dataset.id + ' ' + row.dataset.resource : (button.closest('[data-finding]')?.dataset.finding || '');
+    const quote = button.parentElement.querySelector('code').textContent, section = button.closest('.panel');
+    add({key: 'run ' + quote, row, label: 'Run check · ' + (finding ? short(finding) : quote.slice(0, 24)),
+         item: {kind: 'annotation', quote, where: section ? $('tab-' + section.id).firstChild.textContent : 'Report', finding,
+                note: 'Run this read-only check and tell me what it shows.'}});
+  }));
+  // Ask why: on the conclusions and tasks, where a reader wants the reasoning; the quote is the claim beside it.
+  document.querySelectorAll('.ask-why').forEach(button => button.addEventListener('click', () =>
+    annotate('Ask why', button.dataset.quote, button, button.dataset.finding, button.getBoundingClientRect())));
+  $('ask-cancel').addEventListener('click', close);
+  pop.addEventListener('keydown', e => { if (e.key === 'Escape') close(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('ask-add').click(); });
+  $('ask-add').addEventListener('click', () => {
+    const {row, intent, request, annotation} = pending;
+    if (annotation) {
+      const quote = annotation.quote, words = note.value.trim();
+      const target = annotation.finding ? short(annotation.finding) : annotation.where;
+      add({key: 'annotation ' + annotation.where + ' ' + quote, row,
+           label: target + ' · ' + (words ? '“' + (words.length > 32 ? words.slice(0, 32) + '…' : words) + '”' : 'why?'),
+           item: {kind: 'annotation', ...annotation,
+                  note: words || 'Why does the report say this? What is it based on, and what would change it?'}});
+      return close();
+    }
+    const words = note.value.trim() || (intent === 'question' && request ? request.value : '');
+    if (intent === 'question' && !words) { $('ask-status').textContent = 'Write a question first'; return; }
+    const finding = row.dataset.id + ' ' + row.dataset.resource;
+    add({key: finding + ' ' + intent, row, label: short(row.dataset.resource) + ' · ' + intents[intent]
+           + (note.value.trim() ? ' “' + note.value.trim().slice(0, 24) + (note.value.trim().length > 24 ? '…' : '') + '”' : ''),
+         item: {kind: 'finding', finding, intent, note: words}});
+    close();
+  });
+  document.querySelectorAll('.send-baseline').forEach(button => button.addEventListener('click', () => {
+    const [entries, skipped] = decisions('Added to the agent message');
+    if (!entries.length) { status('No decision with an owner and a date to add' + skipped); return; }
+    add({key: 'decisions', label: entries.length + ' decision(s) for the baseline', item: {kind: 'decisions', findings: entries}});
+    status(entries.length + ' decision(s) added to the agent message' + skipped);
+  }));
+  panel.querySelectorAll('.starters button').forEach(b => b.addEventListener('click', () => { text.value = b.textContent; draw(); text.focus(); }));
+  text.addEventListener('input', draw);
+  text.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendButton.click(); });
+  sendButton.addEventListener('click', () => {
+    sendButton.disabled = true; $('ap-status').textContent = 'Sending…';
+    fetch('send', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Review-Token': agent.token},
+                   body: JSON.stringify(message())})
+      .then(r => r.json().then(body => { if (!r.ok) throw new Error(body.error || r.status); }))
+      .then(() => { queue.length = 0; text.value = ''; $('ap-status').textContent = 'Sent'; draw(); refresh(); })
+      .catch(e => { $('ap-status').textContent = 'Not sent: ' + e.message; draw(); });
+  });
+  $('ap-hide').addEventListener('click', () => open(false));
+  toggle.addEventListener('click', () => open(true));
+
+  function bubble(entry, entries, seen){
+    const div = el('div', 'msg ' + entry.from);
+    if (entry.text) div.append(entry.text);
+    if (entry.items.length) {
+      const list = el('ul');
+      entry.items.forEach(item => list.append(el('li', '', item.kind === 'decisions'
+        ? item.findings.length + ' decision(s) to write into baseline.json'
+        : item.kind === 'annotation'
+        ? 'On “' + (item.quote.length > 120 ? item.quote.slice(0, 120) + '…' : item.quote) + '” in ' + item.where + ': ' + item.note
+        : intents[item.intent] + ': ' + item.title + ', ' + short(item.finding)
+          + (item.note ? ' (' + (item.note.length > 140 ? item.note.slice(0, 140) + '…' : item.note) + ')' : ''))));
+      div.append(list);
+    }
+    const time = new Date(entry.at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    let state = '', cls = 'meta';
+    if (entry.from === 'owner') {
+      if (entries.some(e => e.from === 'agent' && e.to === entry.seq)) { state = 'Answered'; cls += ' answered'; }
+      else state = seen >= entry.seq ? 'Seen by the agent, working on it' : 'Sent, waiting for the agent to check';
+    }
+    div.append(el('span', cls, (entry.from === 'owner' ? 'You' : 'Agent') + ' · ' + time + (state ? ' · ' + state : '')));
+    return div;
+  }
+  function refresh(){
+    fetch('conversation', {headers: {'X-Review-Token': agent.token}, cache: 'no-store'})
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(({entries, seen, listening}) => {
+        const working = entries.some(e => e.from === 'owner' && e.seq <= seen && !entries.some(a => a.to === e.seq));
+        panel.querySelector('.ap-live').className = 'ap-live ' + (listening || working ? 'on' : 'idle');
+        panel.querySelector('.ap-state').textContent = listening ? 'listening' : working ? 'working on your message'
+          : 'not listening: what you send waits until the agent runs poll';
+        const now = JSON.stringify([entries, seen]);
+        if (now === shown) return;
+        const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+        shown = now;
+        if (entries.length) log.replaceChildren(...entries.map(e => bubble(e, entries, seen)));
+        if (atEnd || entries.length && entries[entries.length - 1].from === 'agent') log.scrollTop = log.scrollHeight;
+      })
+      .catch(() => { panel.querySelector('.ap-live').className = 'ap-live off';
+                     panel.querySelector('.ap-state').textContent = 'server stopped: nothing can be sent; ask the agent to run serve.py start'; });
+  }
+  draw(); open(true); refresh(); setInterval(refresh, 3000);
+}
 """
 
 
@@ -578,12 +816,6 @@ VERBS = {"SQS_MESSAGE_AGE": "fell behind", "DLQ_HAS_MESSAGES": "held failed mess
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
-def ago(day, today):
-    """A day counted back from the snapshot, so the reader need not do the arithmetic."""
-    gap = (date.fromisoformat(today) - date.fromisoformat(day[:10])).days
-    return {0: "on the day of this review", 1: "the day before this review"}.get(gap, f"{gap} days before this review")
-
-
 def short(day, today):
     d = date.fromisoformat(day[:10])
     return f"{d.day} {MONTHS[d.month - 1]}" + ("" if d.year == int(today[:4]) else f" {d.year}")
@@ -596,47 +828,63 @@ def named_link(f):
 
 
 def verdict(open_, report):
-    """The headline (HTML: it links the resource it names) and the line under it."""
+    """A one-line status, the latest unalerted failure and earlier failures still unalarmed (HTML: they link resources)."""
     def resources(tier):
         return len({f["arn"] for f in open_ if f["tier"] == tier})
 
     one, two, three = resources(1), resources(2), resources(3)
+    today = report["collected_at"][:10]
+    if one:
+        head = f"{plural(one, 'resource')} failing, nobody alerted"
+    elif two:
+        head = f"No failures, but {plural(two, 'running resource')} with no alarm"
+    elif three:
+        head = f"{plural(three, 'resource')} failing; the alarms reach someone"
+    else:
+        head = "No failures, and every running resource has an alarm"
     latest = sorted((f for f in open_ if f["tier"] == 1 and f.get("last_seen")),
                     key=lambda f: (f["last_seen"], f["name"]), reverse=True)
-    if one and latest:
-        f, today = latest[0], report["collected_at"][:10]
-        when = f"{ago(f['last_seen'], today)} ({f['last_seen']})"
-        if one > 1:
-            head = (f"{plural(one, 'resource')} failed in the last 7 days, most recently {named_link(f)}, {esc(when)}. "
-                    "Nobody is alerted when they fail.")
-        elif len(f["days"]) > 1:
-            head = (f"{named_link(f)} {VERBS.get(f['rule'], 'has failed')} on {len(f['days'])} days since "
-                    f"{short(f['days'][0], today)}, most recently {ago(f['last_seen'], today)}. Nobody is alerted when it fails.")
+    last = ""
+    if latest:
+        f = latest[0]
+        if one == 1 and len(f["days"]) > 1:
+            last = (f"{named_link(f)} {VERBS.get(f['rule'], 'has failed')} on {len(f['days'])} days since "
+                    f"{short(f['days'][0], today)}, last on {short(f['last_seen'], today)}.")
         else:
-            head = f"{named_link(f)} {VERBS.get(f['rule'], 'failed')} {esc(when)}. Nobody is alerted when it fails."
-    elif one:
-        head = f"{plural(one, 'resource')} failed in the last 7 days. Nobody is alerted when they fail."
-    elif two:
-        head = f"Nothing fails unseen today, but {plural(two, 'running resource')} would fail without anyone being alerted."
-    elif three:
-        head = f"{plural(three, 'resource is', 'resources are')} failing; their alarms route to a confirmed subscriber. Check someone acted on them."
-    else:
-        head = "No running resource is failing or missing an alarm."
-    total = sum(report["resources"].values())
-    unknown = report["owners"].get("unknown", 0)
-    idle = idle_counts(open_)[0]
-    owners = (f"{unknown} of them have no owner anyone recorded" if unknown else "Every one has a recorded owner")
-    failures = [f for f in open_ if f["rule"] in FAILURES and f.get("last_seen")]
-    seen = max((f["last_seen"] for f in failures), default="")
-    older = {f["arn"]: f["last_seen"] for f in failures if f["tier"] == 2}
-    window = (f" Last failure seen {seen}, in daily data from the {report['window_days']} days before "
-              f"{report['collected_at'][:10]}." if seen else "")
-    if older:
-        window += (f" {plural(len(older), 'more resource', 'more resources')} failed earlier in that window (most recently "
-                   f"{max(older.values())}) and still {'has' if len(older) == 1 else 'have'} no alarm.")
-    sub = (f"{plural(total, 'resource')} reviewed, {plural(len(open_), 'finding')}. {owners}"
-           + (f"; {idle} look idle or empty" if idle else "") + "." + window)
-    return head, sub
+            last = f"Most recent: {named_link(f)} {VERBS.get(f['rule'], 'failed')} on {short(f['last_seen'], today)}."
+    older = {f["arn"]: f["last_seen"] for f in open_ if f["rule"] in FAILURES and f.get("last_seen") and f["tier"] == 2}
+    earlier = (f"{plural(len(older), 'resource')} failed earlier in the last {report['window_days']} days (last on "
+               f"{short(max(older.values()), today)}) and still {'has' if len(older) == 1 else 'have'} no alarm."
+               if older else "")
+    return head, last, earlier
+
+
+def caller_kind(arn):
+    """Who read the account, without a person's name: the page says it is private, so it must not print one."""
+    kind = arn.split(":")[-1]
+    if kind == "root":
+        return "the root user"
+    if kind.startswith("assumed-role/"):
+        return f"role {kind.split('/')[1]}"
+    return "an IAM user" if kind.startswith("user/") else "an IAM identity"
+
+
+def summary_table(open_, report, counts):
+    """Under the title: open findings by harm, each row filtering All findings, then resources nobody owns."""
+    head, last, earlier = verdict(open_, report)
+    resources = {t: len({f["arn"] for f in open_ if f["tier"] == t}) for t in ORDER}
+    notes = {1: f"On {plural(resources[1], 'resource')}. {last}".strip(), 2: f"{esc(TIERS[2][1])} {earlier}".strip()}
+    rows = "".join(
+        f'<tr class="t{t}"><th><button type="button" data-tier="{t}"><span class="sw" style="background:var(--t{t})"></span>'
+        f'{esc(TIERS[t][0])}</button></th><td class="num">{counts[t]}</td><td>{notes.get(t) or esc(TIERS[t][1])}'
+        f'{ask_why(text(head + ". " + notes[1])) if t == 1 else ""}</td></tr>'
+        for t in ORDER if counts[t])
+    unknown, total = report["owners"].get("unknown", 0), sum(report["resources"].values())
+    if unknown:
+        rows += (f'<tr><th>No recorded owner</th><td class="num">{unknown}</td><td>Resources, of {total}. A decision in '
+                 f'All findings records the real owner.</td></tr>')
+    return (f'<table class="summary"><caption>{esc(head)}</caption><thead><tr><th>Open findings</th>'
+            f'<th class="num">Findings</th><th>What it means</th></tr></thead><tbody>{rows}</tbody></table>')
 
 
 def actions(open_):
@@ -680,24 +928,25 @@ def brief_panel(report, rules):
     for d in brief["decisions"]:
         cites = ", ".join(f'<a href="#f-{esc(anchor(c.replace(" ", "", 1)))}">{esc(rules[c.split(" ", 1)[0]]["title"].lower())}'
                           f' ({esc(c.split(" ", 1)[1].rsplit(":", 1)[-1].rsplit("/", 1)[-1])})</a>' for c in d["cites"])
-        items += (f'<h3>{esc(d["title"])}</h3><p><b>Observed.</b> {esc(d["observed"])}</p>'
-                  f'<p><b>Why it matters.</b> {esc(d["matters"])}</p><p><b>Not known.</b> {esc(d["unknown"])}</p>'
-                  f'<p><b>To settle it</b> (read-only): <code>{esc(d["check"])}</code> '
-                  f'<button class="btn cmd" type="button">Copy</button></p>'
+        fields = "".join(f'<p><span class="k">{label}</span>{esc(d[key])}</p>' for key, label in
+                         (("observed", "Seen"), ("matters", "Impact"), ("unknown", "Unknown")) if d.get(key))
+        check = (f'<p><span class="k">Check</span><code>{esc(d["check"])}</code> <button class="btn cmd" type="button">'
+                 f'Copy</button>{RUN_CHECK}</p>' if d.get("check") else "")
+        items += (f'<div class="concl" data-finding="{esc(d["cites"][0])}"><h3>{esc(d["title"])}</h3>{fields}{check}'
                   f'<p class="by">Evidence: {cites}. <a href="#f-{esc(anchor(d["cites"][0].replace(" ", "", 1)))}">'
-                  'Decide what to do</a>.</p>')
+                  f'Decide what to do</a>.{ask_why(d["title"] + ". " + d["observed"], d["cites"][0])}</p></div>')
     question = (f'<h3>Question for the owner</h3><p>{esc(brief["question"]["text"])}</p>' if brief["question"] else "")
     return (f'<section class="brief" aria-labelledby="brief-h"><h2 id="brief-h" style="margin-top:0">What the agent '
-            f'concluded</h2><p class="by">Written by {esc(author)} from the evidence in this report; an interpretation '
-            f'to check, not a measurement. Counts and dates come from the findings it links to.</p>{items}{question}</section>')
+            f'concluded</h2>{items}{question}<p class="by">Written by {esc(author)} from the findings it links to.</p></section>')
 
 
 def overview(open_, report, todo, workloads):
     first = "".join(
-        f'<li><div><a href="#a-{esc(anchor(rule))}">{esc(ACTIONS.get(rule, rule))}</a>'
+        f'<li data-finding="{esc(items[0]["rule"] + " " + items[0]["arn"])}"><div><a href="#a-{esc(anchor(rule))}">{esc(ACTIONS.get(rule, rule))}</a>'
         f'<div class="small">{plural(len(items), "resource")}, '
-        f'{esc(", ".join(sorted({f["owner"] for f in items})[:3]))}{" and others" if len({f["owner"] for f in items}) > 3 else ""}</div>'
-        f'</div></li>' for rule, items in todo[:5]) or '<li><div class="none">Nothing to do.</div></li>'
+        f'{esc(", ".join(sorted({f["owner"] for f in items})[:3]))}{" and others" if len({f["owner"] for f in items}) > 3 else ""}'
+        f'</div></div></li>'
+        for rule, items in todo[:5]) or '<li><div class="none">Nothing to do.</div></li>'
     counts = report["resources"]
     by_rule = {rule: len(items) for rule, items in todo}
     owners = report["owners"]
@@ -744,9 +993,14 @@ def change_label(rule):
     return "Change (irreversible)" if rule in IRREVERSIBLE else "Change"
 
 
-def command(label, text):
-    return (f'<div class="cmdline">{f"<span class=small>{label}</span> " if label else ""}<code>{esc(text)}</code> '
-            f'<button class="btn cmd" type="button">Copy</button></div>')
+RUN_CHECK = '<button class="btn agent run-check" type="button" hidden>Agent: run it</button>'
+
+
+def command(label, text, check=False):
+    """check: a read-only command, which the served page can ask the agent to run."""
+    tokens = " ".join(f"<span>{esc(token)}</span>" for token in text.split(" "))  # breaks between flags, never inside one
+    return (f'<div class="cmdline">{f"<span class=small>{label}</span> " if label else ""}<code>{tokens}</code> '
+            f'<button class="btn cmd" type="button">Copy</button>{RUN_CHECK if check else ""}</div>')
 
 
 def tier_counts(items):
@@ -782,15 +1036,15 @@ def action_section(rule, items, open_=False):
         return (f'<tr><td class="name">{dot(f["tier"])}<a href="#f-{esc(anchor(f["rule"] + f["arn"]))}">{esc(f["name"])}</a>'
                 f'<div class="why">{esc(f["detail"])}</div>{sparkline(f.get("series"))}</td>'
                 f'<td>{esc(f["workload"]) or "<span class=small>none</span>"}</td><td>{esc(f["owner"])}</td>'
-                f'<td>{command("Check", f["repro"])}{change}</td></tr>')
+                f'<td>{command("Check", f["repro"], True)}{change}</td></tr>')
 
     refs = ", ".join(x for x in (first["control"] and f"Security Hub {first['control']}", first["harness"]) if x)
-    return f"""<details class="task fold" id="a-{esc(anchor(rule))}"{' open' if open_ else ''}><summary>{dot(worst)}
+    return f"""<details class="task fold" id="a-{esc(anchor(rule))}" data-finding="{esc(first['rule'] + ' ' + first['arn'])}"{' open' if open_ else ''}><summary>{dot(worst)}
 <div><h3>{esc(ACTIONS.get(rule, first['title']))}</h3><span class="small">{esc(tier_counts(items))}</span></div>
 <span class="small">{plural(len(items), 'resource')}</span></summary>
 <div class="body"><p>{esc(first['title'])}. {esc(first['why'])}{' (' + esc(refs) + ')' if refs else ''}</p>
 <div class="steps"><div class="step"><h4>Check (read-only)</h4><p>Confirm it on {esc(first['name'])} before changing anything.</p>
-{command("", first["repro"])}</div>
+{command("", first["repro"], True)}</div>
 <div class="step"><h4>Change (the owner runs it)</h4><p>{esc(first['fix'])}</p>{caution}{script}</div></div>
 <table><thead><tr><th>Resource</th><th>Workload</th><th>Likely owner</th><th>Commands</th></tr></thead>
 <tbody{paged(PAGE['resources'], len(items))}>{"".join(row(f) for f in items)}</tbody></table></div></details>"""
@@ -800,7 +1054,7 @@ def todo_panel(todo, report):
     body = "".join(action_section(rule, items, open_=i == 0) for i, (rule, items) in enumerate(todo)) or \
         '<p class="none">Nothing to do: every finding is fixed or decided.</p>'
     return f"""<section class="panel" id="todo" role="tabpanel" aria-labelledby="tab-todo">
-<h2>To do</h2><p class="lead">One task per kind of problem, worst first. Each starts with a read-only check, then the
+<h2>To do</h2><p class="lead">One task per kind of problem, worst first. An alarm counts only when its action reaches someone: a confirmed subscriber or an on-call tool. Each starts with a read-only check, then the
 change the owner makes, then the resources it covers. Decide each one in <a href="#findings">All findings</a>, so the
 next review shows only what is new.</p>{body}</section>"""
 
@@ -1049,9 +1303,9 @@ def cost_panel(cost, report):
     unused_html = (f'<p class="lead">About {money(sum(f["monthly"] for f in priced))} a month, estimated at us-east-1 prices, '
                    'grouped by kind, costliest first.</p>' + unused_groups(priced) if priced else "")
     split = "; ".join(x for x in (
-        by_rule["IDLE"] and f'{plural(by_rule["IDLE"], "idle resource")} in <a href="#a-idle">{esc(ACTIONS["IDLE"])}</a>',
+        by_rule["IDLE"] and f'{plural(by_rule["IDLE"], "idle resource")} in <a href="#a-{esc(anchor("IDLE"))}">{esc(ACTIONS["IDLE"])}</a>',
         by_rule["ELB_NO_TARGETS"] and f'{plural(by_rule["ELB_NO_TARGETS"], "load balancer")} in '
-                                      f'<a href="#a-elb-no-targets">{esc(ACTIONS["ELB_NO_TARGETS"])}</a>') if x)
+                                      f'<a href="#a-{esc(anchor("ELB_NO_TARGETS"))}">{esc(ACTIONS["ELB_NO_TARGETS"])}</a>') if x)
     return f"""<section class="panel" id="cost" role="tabpanel" aria-labelledby="tab-cost">
 <h2>Spend in this region</h2>{spend_html}
 <h2>Savings AWS recommends</h2>{hub_html}
@@ -1125,6 +1379,41 @@ def owner_note(f):
     return f"Likely owner from {f['owner_source']}; a decision records the real one."
 
 
+def ask_why(quote, finding=None):
+    """Shown only when served: asks the agent for the reasoning behind the claim it sits beside."""
+    target = f"{finding['rule']} {finding['arn']}" if isinstance(finding, dict) else finding or ""
+    return (f' <button class="btn agent ask-why" type="button" hidden data-quote="{esc(" ".join(quote.split())[:1000])}" '
+            f'data-finding="{esc(target)}">Ask why</button>')
+
+
+def agent_box(f):
+    """Shown only when serve.py serves the page: adds this finding to the message for the agent."""
+    buttons = "".join(f'<button class="btn ask" type="button" data-intent="{intent}">{label}</button> '
+                      for intent, label in (("explain", "Explain"), ("fix", "Suggest a fix"), ("question", "Ask…")))
+    return f'<p class="agent agent-acts" hidden><span class="small">Agent:</span> {buttons}</p>'
+
+
+AGENT_PANEL = """<aside id="agent-panel" aria-label="Conversation with the agent" hidden>
+<div class="ap-head"><span class="ap-live"></span><h2>Agent</h2><span class="small ap-state">connecting…</span>
+<button class="btn" type="button" id="ap-hide">Hide</button></div>
+<div class="ap-log" aria-live="polite"><p class="ap-empty">Use Explain, Suggest a fix or Ask on a finding, select any text and Annotate it,
+or Add decisions to message, then send. The agent answers here. It can read the account; changes stay yours to run.</p>
+<div class="starters"><button class="btn" type="button">What should I fix first, and why?</button>
+<button class="btn" type="button">Which of these failures would a customer notice?</button>
+<button class="btn" type="button">What can't this review see that I should worry about?</button></div></div>
+<div class="ap-compose"><div class="chips" aria-label="Added to this message"></div>
+<textarea id="ap-text" aria-label="Message for the agent" placeholder="Write a message for the agent…"></textarea>
+<div class="ap-send"><span class="small" id="ap-status" aria-live="polite">Ctrl+Enter sends</span>
+<button class="btn primary" id="ap-send" type="button">Send to agent</button></div>
+<details class="ap-preview"><summary class="small">What the agent gets</summary><pre></pre></details></div></aside>
+<button class="btn primary" id="agent-toggle" type="button" hidden>Agent</button>
+<button class="btn primary" id="annotate" type="button" hidden>Annotate</button>
+<div id="ask-pop" role="dialog" aria-labelledby="ask-what" hidden><b id="ask-what"></b>
+<textarea id="ask-note" aria-label="Note for the agent"></textarea>
+<div class="ap-send"><span class="small" id="ask-status"></span><span><button class="btn" type="button" id="ask-cancel">Cancel</button>
+<button class="btn primary" type="button" id="ask-add">Add to message</button></span></div></div>"""
+
+
 def finding_row(f, today, report=None):
     owner = "" if f["owner"] == "unknown" else f["owner"]
     pills = "".join([
@@ -1155,7 +1444,7 @@ def finding_row(f, today, report=None):
     return f"""<details class="row fold" id="f-{esc(anchor(f['rule'] + f['arn']))}" data-id="{esc(f['rule'])}" data-resource="{esc(f['arn'])}" data-tier="{f['tier']}" data-type="{esc(f['type'])}">
 <summary>{dot(f['tier'])}<b>{esc(f['title'])}</b><span class="name">{esc(f['name'])}</span><span class="small">{esc(f.get('last_seen') if f['rule'] in FAILURES else '')}</span><span>{esc(f['owner'])}</span>{state}</summary>
 <div class="row-body"><div><p>{esc(f['detail'])}</p><p class="why">{esc(f['why'])}{' (' + esc(refs) + ')' if refs else ''}</p>{expired}
-<p>{pills} <span class="small">{esc(owner_note(f))}</span></p>{command("Check", f["repro"])}{change}{ask}</div>{decide}</div></details>"""
+<p>{pills} <span class="small">{esc(owner_note(f))}</span></p>{command("Check", f["repro"], True)}{change}{ask}{agent_box(f)}</div>{decide}</div></details>"""
 
 
 def findings_panel(open_, today, report):
@@ -1171,8 +1460,8 @@ draft in this page until you copy the baseline and save it as baseline.json next
 <div class="tools"><input id="q" type="search" placeholder="Search names, owners, details" aria-label="Search findings">
 <select id="tier" aria-label="Filter by harm"><option value="">Any harm</option>{tier_options}</select>
 <select id="type" aria-label="Filter by type"><option value="">Any type</option>{type_options}</select>
-<span id="shown" class="small"></span>
-<button class="btn primary copy-baseline" type="button">Copy baseline</button><span class="status small"></span></div>
+<span id="shown" class="small"></span> <button type="button" class="btn" id="show-all" hidden>Show all</button>
+<button class="btn primary copy-baseline" type="button">Copy baseline</button> <button class="btn agent send-baseline" type="button" hidden>Add decisions to message</button><span class="status small"></span></div>
 <div class="rows"><div class="rowhead" aria-hidden="true"><span></span><span></span><span>Finding</span><span>Resource</span>
 <span>Last failure</span><span>Likely owner</span><span>Decision</span></div>
 <div id="rows"{paged(PAGE['findings'], len(open_))}>{rows}</div></div>
@@ -1230,7 +1519,7 @@ date. It shows <b>Draft, not saved</b>: the page keeps nothing once closed.</li>
 name next to the snapshot.</li>
 <li>Run the review again with <code>--baseline baseline.json</code>. Those findings leave All findings and are listed
 below as loaded from the baseline.</li></ol>
-<p><button class="btn primary copy-baseline" type="button">Copy baseline</button> <span class="status small"></span></p>
+<p><button class="btn primary copy-baseline" type="button">Copy baseline</button> <button class="btn agent send-baseline" type="button" hidden>Add decisions to message</button> <span class="status small"></span></p>
 <h3 style="margin-top:22px">Loaded from the baseline ({len(baselined)})</h3><ul>{baselined_html}</ul>
 <h3>Decisions that matched nothing ({len(report['retired'])})</h3><p class="small">The resource is fixed or gone; remove
 these from baseline.json.</p><ul>{retired}</ul></section>"""
@@ -1265,11 +1554,7 @@ def page(report):
     today = report["collected_at"][:10]
     open_ = [f for f in findings if not f.get("baselined")]
     counts = {t: sum(1 for f in open_ if f["tier"] == t) for t in ORDER}
-    head, sub = verdict(open_, report)
     todo = actions(open_)
-    legend = "".join(f'<li><button type="button" data-tier="{t}" title="{esc(TIERS[t][1])}"><span class="sw" '
-                     f'style="background:var(--t{t})"></span><span class="n">{counts[t]}</span> {esc(TIERS[t][0])}</button></li>'
-                     for t in ORDER if counts[t])
     security = report["security"]
     gaps = sum(1 for r in report.get("monitoring", []) if any(c[1] == "gap" for c in r["cells"]))
     tabs = [("start", "Start here", ""), ("todo", "To do", len(todo)), ("monitoring", "Monitoring", gaps), ("workloads", "Workloads",
@@ -1284,10 +1569,11 @@ def page(report):
 <title>Account review {esc(report['account'])} {esc(report['region'])}{esc(" " + report["scope"]["value"] if report.get("scope") else "")}</title><style>{CSS}</style></head>
 <body data-root="{esc(report['root'])}">
 <header><div class="wrap">
-<p class="where">Account {esc(report['account'])} in {esc(report['region'])}, read on {esc(today)} as {esc(report['caller'])}.
-Holds account details: keep this file private.</p>
-<h1>{head}</h1><p class="sub">{esc(sub)}</p>{scope_line(report)}
-{triage_bar(counts)}<ul class="legend">{legend}</ul>
+<h1>AWS account review</h1>
+<p class="where">Account {esc(report['account'])} · {esc(report['region'])} · read {esc(today)} as {esc(caller_kind(report['caller']))} ·
+{plural(sum(report['resources'].values()), 'resource')} · failures checked over {report['window_days']} days.
+Contains account details: keep this file private.</p>{scope_line(report)}
+{summary_table(open_, report, counts)}{triage_bar(counts)}
 <nav class="tabs" role="tablist" aria-label="Report sections">{nav}</nav></div></header>
 <main class="wrap"><textarea id="out" aria-label="Copied text"></textarea>
 {overview(open_, report, todo, report['workloads'])}
@@ -1300,7 +1586,7 @@ Holds account details: keep this file private.</p>
 {blind_panel(report)}
 {decisions_panel(findings, report)}
 <p class="small">Traffic window {report['window_days']} days. Runtime dates read {esc(report['runtimes_read'])}. {tools}.</p>
-</main><script>{JS}</script></body></html>
+</main>{AGENT_PANEL}<script>{JS}</script></body></html>
 """
 
 
@@ -1317,7 +1603,7 @@ def summary(report, html_path=""):
     from: the snapshot and findings JSON of a large account run to hundreds of thousands of tokens."""
     findings = report["findings"]
     open_ = [f for f in findings if not f.get("baselined")]
-    head, sub = verdict(open_, report)
+    head, last, earlier = verdict(open_, report)
     counts = {t: sum(1 for f in open_ if f["tier"] == t) for t in ORDER}
     todo = actions(open_)
     out = [f"# Account review {report['account']} {report['region']}, read {report['collected_at'][:10]}", ""]
@@ -1327,7 +1613,7 @@ def summary(report, html_path=""):
         out += ["What the agent concluded (an interpretation, in the report too): "
                 + "; ".join(d["title"] for d in report["brief"]["decisions"])
                 + (f". Question: {report['brief']['question']['text']}" if report["brief"]["question"] else ""), ""]
-    out += [text(head), "", sub, "",
+    out += [text(head) + ".", "", text(f"{last} {earlier}").strip(), "",
            "Open findings by harm: " + (", ".join(f"{TIERS[t][0].lower()} {counts[t]}" for t in ORDER if counts[t]) or "none")
            + f"; {sum(1 for f in findings if f.get('baselined'))} kept out by the baseline.", "", "## Not read", ""]
     out += [f"- {label}: {line}" for label, line, _, _ in not_read(report)]
@@ -1407,10 +1693,11 @@ def index(key, rows, data):
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Account review by {esc(key)}</title><style>{CSS}</style></head><body>
-<header><div class="wrap"><p class="where">Account {esc(first['account'])} in {esc(first['region'])}, read on
-{esc(first['collected_at'][:10])}. Holds account details: keep these files private.</p>
+<header><div class="wrap">
 <h1>{plural(len(rows), "team")} by tag {esc(key)}</h1><p class="sub">One report per value of the tag, each with the
 resources linked to it. Resources nobody tagged are in no team's report: run the review without a scope to see them.</p>
+<p class="where">Account {esc(first['account'])}, {esc(first['region'])}, read {esc(first['collected_at'][:10])}.
+Contains account details: keep these files private.</p>
 </div></header><main class="wrap"><table class="rank"><thead><tr><th>Team</th><th class="num">Resources</th>
 <th class="num">Live resources with a monitoring gap</th><th class="num">Open</th></tr></thead><tbody>{"".join(lines)}</tbody></table>
 </main></body></html>

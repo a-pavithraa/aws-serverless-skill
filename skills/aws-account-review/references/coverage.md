@@ -101,7 +101,7 @@ No rule: the Cost tab shows what AWS already computes, plus one estimate.
 
 A failure (error rate, throttles, a queue behind, DLQ messages, an unstable service, a load balancer with no healthy
 target) counts as ongoing when it was last seen within 7 days of the snapshot. Only ongoing failures reach tier 1 and
-the headline; older ones are tier 2 when no alarm would tell anyone of the next one, and their detail says how many days
+the first row of the summary; older ones are tier 2 when no alarm would tell anyone of the next one, and their detail says how many days
 before the snapshot they were last seen. The client account that prompted this had three functions under "failing
 right now", two of which last failed 78 and 88 days earlier.
 

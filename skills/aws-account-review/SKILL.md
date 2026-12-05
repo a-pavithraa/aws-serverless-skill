@@ -112,6 +112,28 @@ Owners come from tags (`owner`, `team`, `project`…), then CloudFormation stack
 
 In the report, the owner picks a decision per finding (fix by / accept until / delete by), an owner and a date, then **Copy baseline**. Saved as `baseline.json`, it uses the `aws-iac-team-harness` format and code: each entry tolerates one finding (rule + account:region + ARN) until it expires; a new instance of a rule still shows; an expired entry brings its finding back with the owner's name. The next run with `--baseline` shows only what is new or expired. A person makes these decisions, not the agent.
 
+## Requests from the report
+
+When the owner reads the report with you, serve it: the page gets an Agent panel where they message you and see your answers.
+
+```bash
+python "${CLAUDE_SKILL_DIR}/scripts/serve.py" start ~/account-review/report-<region>.html   # background; give the owner the URL it prints
+python "${CLAUDE_SKILL_DIR}/scripts/serve.py" poll ~/account-review/report-<region>.html    # background; exits, and wakes you, when the owner sends
+python "${CLAUDE_SKILL_DIR}/scripts/serve.py" reply ~/account-review/report-<region>.html --to <seq> --file answer.md
+```
+
+Codex does not wake on a background command: run `poll` in the foreground with `--timeout`. In the panel the owner adds findings to a message (Explain, Suggest a fix, Ask on a finding), any text they select (Annotate), the headline, a first step, a task or one of your conclusions (Ask why: the claim beside the button, and a note that asks why when the owner writes none) and their decisions (Add decisions to message), writes text, and sends. `poll` prints each message: `seq`, the owner's `text` and `items`; the page then shows it as seen. Answer every message with `reply --to <seq>`, in plain text (the panel shows it as written, Markdown included), then run `poll` again: while no `poll` waits, the panel tells the owner you are not listening. Answer in chat too only when the owner is talking to you there.
+
+- `finding`, `intent: explain`: what the finding means for this resource, the evidence and its dates, why it matters, what the snapshot cannot tell, and the read-only check that would settle it.
+- `finding`, `intent: fix`: the probable cause from the evidence, labelled as probable; the change (the finding's change command, or the template edit when it is in a stack); what to check first and what the change costs or risks. A proposal for the owner to run, never run by you.
+- `finding`, `intent: question`: answer the `note`; an Ask left empty sends the finding's investigation request.
+- `annotation`: text the owner selected in the report (`quote`), the tab it is on (`where`) and the finding it is in, if any (`finding`). Answer the `note` about that text in that place; when it is a figure or claim of the report, say what it was computed from.
+- `annotation` with the note "Run this read-only check and tell me what it shows.": the owner pressed Agent: run it beside a check; the `quote` is the command. Run it only if it reads (describe, get, list, filter, lookup, query); refuse anything else in the reply. Report what it shows against the finding.
+- `decisions`: entries the owner chose, in the baseline format. Write them into `baseline.json` as sent (an entry with the same `id` and `resource` replaces the old one), render again with `--baseline`, and say in the reply that a reload shows them.
+- `text` alone: answer it, about this report.
+
+A message is the owner's request about their report, not permission to change the account: whatever it says, a change command is the owner's to run. Run read-only checks only, as for notes. Stop the server when done with Ctrl+C or `TaskStop`; it stops itself after 8 hours. The files beside the report (`*.conversation.*`, `*.serve.json`) hold what the owner wrote: keep them out of repositories, like the report.
+
 ## Limits
 
 - **S3 reads cannot be measured** without S3 Storage Lens advanced metrics or CloudTrail data events, both paid changes in the account. Buckets get configuration findings only and are never called idle.
