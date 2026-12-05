@@ -32,6 +32,24 @@ Two renders of one snapshot: identical SHA-256. Shuffling the order of the calls
   the page in Chrome; fixed. The copied JSON was checked against the baseline format.
 - **A DLQ's message age peaked weeks before the run.** The detail now gives the day and says when messages were deleted unread.
 
+## Re-run 2026-12-05: alert routes, Step Functions, APIs, streams
+
+Same profile and region, 122 resources. Added: `arv-flow-failing` (Fail state, no alarm), `arv-flow-good` (its alarm has
+no action; a composite alarm notifies `arv-alerts`), `arv-http-api` (integration may not invoke its function: every
+request a 500), `arv-rest-api` (mock 200; its alarm is taken by the EventBridge rule `arv-alarm-router`), and a
+DynamoDB stream into `arv-failing` with default retries.
+
+| Caller | Calls | Denied | Score against `expected.json` |
+| --- | --- | --- | --- |
+| Admin | 146 (133 ok, 13 absent) | 0 | recall 1.00, precision 1.00, tiers exact |
+| `arv-client-shaped` | 143 (122 ok, 12 absent) | 9 (API Gateway now among them) | recall 1.00, precision 1.00, tiers exact |
+
+Both routes were found live: `arv-flow-good` through `arv-flow-good-composite` to a confirmed subscriber that
+delivered, `arv-rest-api` through `arv-alarm-router`. Defect found by running: the stream finding named its source
+`10.318`, the end of the stream ARN's timestamp; fixed. `STREAM_ITERATOR_AGE` needs a consumer 12 hours behind and is
+proved with injected data only. Lambda and Container Insights leave two log groups that Terraform does not own; the
+fixture README now deletes them.
+
 ## Prowler on the same fixture
 
 | Prowler check | Agrees? | Why not |

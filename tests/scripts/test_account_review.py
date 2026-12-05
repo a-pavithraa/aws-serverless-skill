@@ -158,7 +158,7 @@ class RecencyTest(unittest.TestCase):
         report = review.build(data)
         failing = {f["rule"]: f for f in report["findings"] if f["name"] == "arv-failing"}
         self.assertEqual((2, 2), (failing["LAMBDA_ERRORS"]["tier"], failing["LAMBDA_NOT_OBSERVED"]["tier"]))
-        self.assertIn("last 2026-10-01 (64 day(s) before the snapshot)", failing["LAMBDA_ERRORS"]["detail"])
+        self.assertIn("last 2026-10-01 (65 day(s) before the snapshot)", failing["LAMBDA_ERRORS"]["detail"])
         page = render.page(report)
         self.assertIn("failed earlier in that window (most recently 2026-10-01) and still has no alarm", page)
 
@@ -181,6 +181,31 @@ class Ec2Test(unittest.TestCase):
         self.assertIn("stopped since 2026-09-01; its 50 GB", stopped["detail"])
         box = next(g for g in report["workloads"] if any(r["name"] == "arv-old-box" for r in g["resources"]))
         self.assertIn("vol-root is attached to arv-old-box", render.connections(box))
+
+
+class FalseIdleTest(unittest.TestCase):
+    def test_the_log_group_of_an_aws_managed_function_is_not_orphaned(self):
+        data = snapshot("admin")
+        arn = "arn:aws:lambda:us-west-2:111122223333:function:aws-quicksetup-patch"
+        functions = next(c for c in data["calls"] if c["operation"] == "list_functions")
+        functions["pages"][0]["Functions"].append({"FunctionName": "aws-quicksetup-patch", "FunctionArn": arn})
+        groups = next(c for c in data["calls"] if c["operation"] == "describe_log_groups")
+        groups["pages"][0]["logGroups"].append({"logGroupName": "/aws/lambda/aws-quicksetup-patch", "storedBytes": 10,
+                                                "arn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/aws-quicksetup-patch:*"})
+        self.assertNotIn(("IDLE", "/aws/lambda/aws-quicksetup-patch"), keys(review.build(data)))
+
+    def test_a_cluster_a_rule_runs_tasks_on_is_not_idle(self):
+        data = snapshot("admin")
+        cluster = "arn:aws:ecs:us-west-2:111122223333:cluster/arv-batch"
+        clusters = next(c for c in data["calls"] if c["operation"] == "describe_clusters")
+        clusters["pages"][0]["clusters"].append({"clusterArn": cluster, "clusterName": "arv-batch"})
+        self.assertIn(("IDLE", "arv-batch"), keys(review.build(copy.deepcopy(data))))
+        rules = next(c for c in data["calls"] if c["operation"] == "list_rules")
+        rules["pages"][0]["Rules"].append({"Name": "arv-nightly", "State": "ENABLED",
+                                           "Arn": "arn:aws:events:us-west-2:111122223333:rule/arv-nightly"})
+        data["calls"].append({"service": "events", "operation": "list_targets_by_rule", "params": {"Rule": "arv-nightly"},
+                              "status": "ok", "pages": [{"Targets": [{"Id": "batch", "Arn": cluster}]}]})
+        self.assertNotIn(("IDLE", "arv-batch"), keys(review.build(data)))
 
 
 class LoadBalancerTest(unittest.TestCase):
@@ -371,6 +396,134 @@ class EventBridgeConnectTest(unittest.TestCase):
         self.assertIn("- Done well: failure alarm on 1 of 1 Connect instances", summary)
 
 
+ACCOUNT = "us-west-2:111122223333"
+NOT_OBSERVED = ("LAMBDA_NOT_OBSERVED", "arv-alarm-no-action")
+
+
+def alarms_call(data):
+    return next(c for c in data["calls"] if c["operation"] == "describe_alarms")
+
+
+class AlertRouteTest(unittest.TestCase):
+    """An alarm without actions still reaches someone through a composite alarm or an EventBridge rule."""
+
+    def composite(self, data, rule, actions):
+        alarms_call(data)["pages"][0].setdefault("CompositeAlarms", []).append(
+            {"AlarmName": "arv-composite", "AlarmRule": rule, "ActionsEnabled": True, "AlarmActions": actions,
+             "AlarmArn": f"arn:aws:cloudwatch:{ACCOUNT}:alarm:arv-composite"})
+        return data
+
+    def alarm_rule(self, data, pattern, targets=True):
+        rules = next(c for c in data["calls"] if c["operation"] == "list_rules")
+        rules["pages"][0]["Rules"].append({"Name": "arv-pager", "State": "ENABLED", "EventPattern": json.dumps(pattern),
+                                           "Arn": f"arn:aws:events:{ACCOUNT}:rule/arv-pager"})
+        data["calls"].append({"service": "events", "operation": "list_targets_by_rule", "params": {"Rule": "arv-pager"},
+                              "status": "ok", "pages": [{"Targets": [{"Id": "pd", "Arn": "arn:aws:sqs:us-west-2:111122223333:pd"}]
+                                                         if targets else []}]})
+        return data
+
+    def test_a_composite_with_an_action_routes_its_children(self):
+        self.assertIn(NOT_OBSERVED, keys(review.build(snapshot("admin"))))
+        alerts = f"arn:aws:sns:{ACCOUNT}:arv-alerts"
+        data = self.composite(snapshot("admin"), 'ALARM("arv-alarm-no-action-errors") OR ALARM(arv-dead-topic-errors)', [alerts])
+        report = review.build(data)
+        self.assertNotIn(NOT_OBSERVED, keys(report))
+        self.assertNotIn(("LAMBDA_NOT_OBSERVED", "arv-dead-topic"), keys(report))  # its own topic has no subscriber
+        row = next(r for r in report["monitoring"] if r["name"] == "arv-alarm-no-action")
+        self.assertEqual("delivered", row["route"])
+
+    def test_a_composite_without_an_action_routes_nothing(self):
+        data = self.composite(snapshot("admin"), 'ALARM("arv-alarm-no-action-errors")', [])
+        self.assertIn(NOT_OBSERVED, keys(review.build(data)))
+
+    def test_an_eventbridge_rule_on_alarm_state_changes_routes_the_alarms_it_matches(self):
+        pattern = {"source": ["aws.cloudwatch"], "detail-type": ["CloudWatch Alarm State Change"]}
+        for detail, routed in (({}, True), ({"alarmName": ["arv-alarm-no-action-errors"]}, True),
+                               ({"alarmName": [{"prefix": "arv-alarm-"}]}, True), ({"alarmName": ["something-else"]}, False)):
+            with self.subTest(detail=detail):
+                data = self.alarm_rule(snapshot("admin"), {**pattern, **({"detail": detail} if detail else {})})
+                self.assertEqual(not routed, NOT_OBSERVED in keys(review.build(data)))
+        data = self.alarm_rule(snapshot("admin"), pattern, targets=False)
+        self.assertIn(NOT_OBSERVED, keys(review.build(data)))
+
+
+class StepFunctionsApiStreamTest(unittest.TestCase):
+    MACHINE = f"arn:aws:states:{ACCOUNT}:stateMachine:arv-flow"
+    API = "arn:aws:apigateway:us-west-2::/apis/a1b2c3"
+
+    def machine(self, alarm=False):
+        data = snapshot("admin")
+        inject(data, "stepfunctions", "list_state_machines",
+               [{"stateMachines": [{"name": "arv-flow", "stateMachineArn": self.MACHINE, "type": "STANDARD"}]}])
+        metrics(data, [{"Label": "AWS/States|ExecutionsStarted|Sum|arv-flow", "Timestamps": ["2026-12-03T00:00:00Z"], "Values": [5.0]},
+                       {"Label": "AWS/States|ExecutionsFailed|Sum|arv-flow", "Timestamps": ["2026-12-03T00:00:00Z"], "Values": [2.0]},
+                       {"Label": "AWS/States|ExecutionsTimedOut|Sum|arv-flow", "Timestamps": ["2026-12-03T00:00:00Z"], "Values": [1.0]}])
+        if alarm:
+            alarms_call(data)["pages"][0]["MetricAlarms"].append({
+                "AlarmName": "arv-flow-failed", "AlarmArn": f"arn:aws:cloudwatch:{ACCOUNT}:alarm:arv-flow-failed",
+                "MetricName": "ExecutionsFailed", "Dimensions": [{"Name": "StateMachineArn", "Value": self.MACHINE}],
+                "ActionsEnabled": True, "AlarmActions": [f"arn:aws:sns:{ACCOUNT}:arv-alerts"]})
+        return review.build(data)
+
+    def test_failed_executions_with_no_alarm_are_tier_1(self):
+        report = self.machine()
+        found = {f["rule"]: f for f in report["findings"] if f["arn"] == self.MACHINE}
+        self.assertEqual({"SFN_FAILED": 1, "SFN_NOT_OBSERVED": 1}, {rule: f["tier"] for rule, f in found.items()})
+        self.assertIn("3 execution(s) failed or timed out on 1 day(s)", found["SFN_FAILED"]["detail"])
+        self.assertIn(f"Name=StateMachineArn,Value={self.MACHINE}", found["SFN_NOT_OBSERVED"]["fix_command"])
+        self.assertIn("ExecutionsFailed (sum)", found["SFN_FAILED"]["series"])
+        self.assertEqual({"SFN_FAILED": 3}, {f["rule"]: f["tier"] for f in self.machine(alarm=True)["findings"]
+                                             if f["arn"] == self.MACHINE})
+
+    def api(self):
+        data = snapshot("admin")
+        inject(data, "apigatewayv2", "get_apis", [{"Items": [{"ApiId": "a1b2c3", "Name": "arv-http", "ProtocolType": "HTTP"},
+                                                             {"ApiId": "ws1", "Name": "arv-ws", "ProtocolType": "WEBSOCKET"}]}])
+        metrics(data, [{"Label": "AWS/ApiGateway|Count|Sum|arv-http", "Timestamps": ["2026-12-04T00:00:00Z"], "Values": [10.0]},
+                       {"Label": "AWS/ApiGateway|5XXError|Sum|arv-http", "Timestamps": ["2026-12-04T00:00:00Z"], "Values": [4.0]}])
+        policy = next(c for c in data["calls"] if c["operation"] == "get_policy" and c["params"]["FunctionName"] == "arv-good")
+        statements = json.loads(policy["pages"][0]["Policy"])
+        statements["Statement"].append({"Effect": "Allow", "Principal": {"Service": "apigateway.amazonaws.com"},
+                                        "Condition": {"ArnLike": {"AWS:SourceArn": "arn:aws:execute-api:us-west-2:111122223333:a1b2c3/*/*/"}}})
+        policy["pages"][0]["Policy"] = json.dumps(statements)
+        return review.build(data)
+
+    def test_an_http_api_answering_with_5xx_unwatched_is_tier_1_and_joins_its_function(self):
+        report = self.api()
+        found = {f["rule"]: f for f in report["findings"] if f["arn"] == self.API}
+        self.assertEqual({"APIGW_5XX": 1, "APIGW_NOT_OBSERVED": 1}, {rule: f["tier"] for rule, f in found.items()})
+        self.assertIn("4 5xx responses in 10 requests", found["APIGW_5XX"]["detail"])
+        self.assertIn("--metric-name 5xx --dimensions Name=ApiId,Value=a1b2c3", found["APIGW_NOT_OBSERVED"]["fix_command"])
+        self.assertIn("--metric-name 5xx", found["APIGW_5XX"]["repro"])
+        self.assertFalse([f for f in report["findings"] if f["name"] == "arv-ws"])  # WebSocket APIs are not reviewed
+        workload = next(g for g in report["workloads"] if any(r["arn"] == self.API for r in g["resources"]))
+        self.assertIn("arv-good", {r["name"] for r in workload["resources"]})
+
+    def stream(self, mapping, age_ms=0.0):
+        data = snapshot("admin")
+        esm = next(c for c in data["calls"] if c["operation"] == "list_event_source_mappings")
+        esm["pages"][0]["EventSourceMappings"].append({
+            "UUID": "u-1", "State": "Enabled", "FunctionArn": f"arn:aws:lambda:{ACCOUNT}:function:arv-good",
+            "EventSourceArn": "arn:aws:dynamodb:us-west-2:111122223333:table/arv-t/stream/2026-12-01T00:00:00.000", **mapping})
+        metrics(data, [{"Label": "AWS/Lambda|IteratorAge|Maximum|arv-good", "Timestamps": ["2026-12-02T00:00:00Z"], "Values": [age_ms]}])
+        return {f["rule"]: f for f in review.build(data)["findings"] if f["name"] == "arv-good"}
+
+    def test_a_stream_trigger_that_retries_forever_and_falls_behind(self):
+        found = self.stream({"MaximumRetryAttempts": -1}, age_ms=20 * 3600 * 1000)
+        self.assertEqual(4, found["STREAM_NO_FAILURE_HANDLING"]["tier"])
+        self.assertIn("--uuid u-1", found["STREAM_NO_FAILURE_HANDLING"]["repro"])
+        self.assertTrue(found["STREAM_NO_FAILURE_HANDLING"]["detail"].startswith("arv-t stream: unlimited retries"))
+        self.assertEqual(3, found["STREAM_ITERATOR_AGE"]["tier"])  # arv-good's alarm reaches a subscriber
+        self.assertIn("20.0 h after it was written", found["STREAM_ITERATOR_AGE"]["detail"])
+
+    def test_a_bounded_stream_trigger_that_keeps_up_has_no_finding(self):
+        for mapping in ({"MaximumRetryAttempts": 3}, {"MaximumRecordAgeInSeconds": 3600},
+                        {"DestinationConfig": {"OnFailure": {"Destination": "arn:aws:sqs:us-west-2:111122223333:q"}}}):
+            with self.subTest(mapping=mapping):
+                found = self.stream(mapping, age_ms=1000.0)
+                self.assertFalse({"STREAM_NO_FAILURE_HANDLING", "STREAM_ITERATOR_AGE"} & set(found))
+
+
 class StandaloneSkillTest(unittest.TestCase):
     def test_the_skill_runs_without_the_harness_beside_it(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -461,7 +614,7 @@ class NotesTest(unittest.TestCase):
         evidence = review.evidence(report)
         self.assertEqual("arv-orders", evidence["workloads"][0]["workload"])
         worker = next(f for f in evidence["workloads"][0]["findings"] if f["resource"] == "arv-worker")
-        self.assertEqual("2026-12-04", worker["last_seen"])
+        self.assertEqual("2026-12-05", worker["last_seen"])
         self.assertIn("arv-orders triggers arv-worker", evidence["workloads"][0]["links"])
 
     def test_a_valid_note_is_rendered_labelled_with_its_evidence(self):
@@ -476,6 +629,7 @@ class NotesTest(unittest.TestCase):
         plain = review.build(snapshot("admin"))
         for change in ({"cites": ["LAMBDA_ERRORS arn:aws:lambda:us-west-2:111122223333:function:invented"]}, {"cites": []},
                        {"check": "aws sqs purge-queue --queue-url x"}, {"check": "aws sqs list-queues; rm -rf ~"},
+                       {"check": "aws sqs list-queues --region x\naws sqs delete-queue --queue-url x"},
                        {"workload": "nowhere"}, {"happened": "x" * 901}, {"extra": "field"}):
             with self.subTest(change=str(change)[:60]):
                 with self.assertRaises(ValueError):
@@ -565,7 +719,7 @@ class DeterminismTest(unittest.TestCase):
             html, out = Path(tmp) / "r.html", Path(tmp) / "f.json"
             self.assertEqual(review.main([str(FIXTURE / "snapshots" / "admin.json"), "--html", str(html), "--json", str(out)]), 0)
             self.assertIn("Copy baseline", html.read_text(encoding="utf-8"))
-            self.assertEqual(len(json.loads(out.read_text(encoding="utf-8"))["findings"]), 39)
+            self.assertEqual(len(json.loads(out.read_text(encoding="utf-8"))["findings"]), 44)
 
 
 class BaselineTest(unittest.TestCase):
@@ -667,6 +821,17 @@ class RenderTest(unittest.TestCase):
         self.assertNotIn("<", text.replace("<arn-of-a-topic", ""))
         self.assertLess(len(text), 8000)
         self.assertEqual(text, render.summary(review.build(snapshot("admin"))))
+        failing = text.split("## Failing, nobody alerted")[1].split("## Do these first")[0]
+        self.assertEqual(1, failing.count("- arv-failing:"))  # its errors; the missing alarm is what the section means
+
+    def test_summary_lists_at_most_ten_failing_resources(self):
+        report = review.build(snapshot("admin"))
+        one = next(f for f in report["findings"] if f["tier"] == 1)
+        report["findings"] += [{**one, "arn": f"{one['arn']}-{i}", "name": f"arv-copy-{i:02}"} for i in range(12)]
+        text = render.summary(report)
+        tier1 = len({f["arn"] for f in report["findings"] if f["tier"] == 1})
+        self.assertIn(f"- {tier1 - 10} more resources: the report's All findings tab", text)
+        self.assertNotIn("arv-copy-11", text)
 
     def test_irreversible_fixes_are_never_one_bulk_copy(self):
         report = review.build(snapshot("admin"))
@@ -693,7 +858,7 @@ class RenderTest(unittest.TestCase):
         self.assertEqual("DLQ_HAS_MESSAGES", orders["first"]["rule"])  # a failure leads its tier
         page = render.page(report)
         self.assertIn('paint-order="stroke">failures</text>', page)
-        self.assertIn("Last failure seen 2026-12-04", page)
+        self.assertIn("Last failure seen 2026-12-05", page)
 
     def test_sparklines_survive_flat_single_and_empty_series(self):
         for values in ([0.0] * 90, [5.0], []):
@@ -733,6 +898,15 @@ class CollectTest(unittest.TestCase):
     def test_missing_configuration_is_absent(self):
         record = self.collector(FakeClient(error="ResourceNotFoundException")).call("lambda", "get_policy", FunctionName="f")
         self.assertEqual(record["status"], "absent")
+
+    def test_http_api_5xx_is_read_under_its_own_name_and_labelled_like_rest(self):
+        c = self.collector(None)
+        c.call = lambda service, operation, **params: self.__dict__.setdefault("queries", params["MetricDataQueries"])
+        c.metrics((), (), (), (), (), "s", "e", apis=[("rest", "r1", "arv-rest"), ("http", "h1", "arv-http")])
+        read = {q["Label"]: (q["MetricStat"]["Metric"]["MetricName"], q["MetricStat"]["Metric"]["Dimensions"][0])
+                for q in self.queries}
+        self.assertEqual(("5XXError", {"Name": "ApiName", "Value": "arv-rest"}), read["AWS/ApiGateway|5XXError|Sum|arv-rest"])
+        self.assertEqual(("5xx", {"Name": "ApiId", "Value": "h1"}), read["AWS/ApiGateway|5XXError|Sum|arv-http"])
 
     def test_response_metadata_is_dropped(self):
         record = self.collector(FakeClient(response={"Policy": "{}"})).call("lambda", "get_policy", FunctionName="f")

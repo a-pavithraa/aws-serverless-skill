@@ -43,6 +43,8 @@ RUNTIMES = json.loads((HERE.parent / "references" / "lambda-runtimes.json").read
 RECENT_DAYS = 30
 ERROR_RATE = 0.10          # Trusted Advisor "high error rates": more than 10 % on a day
 TIMEOUT_PRESSURE = 0.80    # maximum duration at 80 % of the timeout
+# half the default 24-hour retention of Kinesis and DynamoDB streams, as SQS_MESSAGE_AGE uses half a queue's retention
+STREAM_BEHIND_MS = 12 * 3600 * 1000
 RUNTIME_NOTICE_DAYS = 180  # Trusted Advisor lists runtimes deprecating within 180 days
 RECENT_FAILURE_DAYS = 7    # a failure this recent is "failing now"; older ones are history in the window
 SILENT_DAYS = 7            # an alarm without data this long while its function ran watches the wrong metric
@@ -144,6 +146,23 @@ RULES = {
     "CONNECT_FLOW_LOGS": ("Contact center without flow logs", "When a call goes wrong there is no record of the path it took "
                           "through the flows.", "", "", "Turn on contact flow logs for the instance (CloudWatch Logs; cost "
                           "per GB). Each flow also needs a Set logging behavior block."),
+    "SFN_FAILED": ("State machine executions failed", "A failed or timed-out execution is work that did not finish.",
+                   "", "", "Read the failed executions' history; add Retry and Catch to the states that fail."),
+    "SFN_NOT_OBSERVED": ("Live state machine: nobody is alerted when executions fail",
+                         "Failed workflows go unseen. AWS recommended alarms for Step Functions.", "", "",
+                         "Alarm on ExecutionsFailed (and ExecutionsTimedOut) with an action someone receives."),
+    "APIGW_5XX": ("API 5xx errors above 10 % on a day", "Callers got server errors: a failing integration or its permissions.",
+                  "", "", "Read the API's access or execution logs for those days, then the integration's own errors."),
+    "APIGW_NOT_OBSERVED": ("Live API: nobody is alerted on server errors",
+                           "5xx responses reach callers before anyone on the team. AWS recommended alarms for API Gateway.",
+                           "", "", "Alarm on 5XXError (HTTP APIs: 5xx) with an action someone receives."),
+    "STREAM_ITERATOR_AGE": ("Stream consumer far behind", "Records older than the stream's retention are deleted unread.",
+                            "", "", "Find why the function is slow or failing on this batch; a failing record blocks its shard."),
+    "STREAM_NO_FAILURE_HANDLING": ("Stream trigger retries a failing record until it expires",
+                                   "One bad record blocks its shard: everything behind it waits, then expires. "
+                                   "awslabs/serverless-rules 'Lambda EventSourceMapping Failure Destination'.", "", "",
+                                   "Set MaximumRetryAttempts (or MaximumRecordAgeInSeconds), turn on "
+                                   "BisectBatchOnFunctionError, and add an on-failure destination."),
     "TAG_MISSING": ("Linked to the scope, but untagged", "Tag-based reports, cost allocation and access policies miss it.",
                     "", "", "Add the scope's tag, so the next scoped review and the bill find it without the link."),
     "IDLE": ("Idle", "No traffic in the window, no trigger, no stack, not AWS-created.", "", "",
@@ -189,6 +208,17 @@ FIX_COMMANDS = {
         f"--comparison-operator GreaterThanThreshold --treat-missing-data notBreaching --alarm-actions {TOPIC}"),
     "CONNECT_FLOW_LOGS": lambda f, cli: (f"aws connect update-instance-attribute {cli} --instance-id {f['arn'].rsplit('/', 1)[-1]} "
                                          "--attribute-type CONTACTFLOW_LOGS --value true"),
+    "SFN_NOT_OBSERVED": lambda f, cli: (
+        f"aws cloudwatch put-metric-alarm {cli} --alarm-name {f['name']}-failed --namespace AWS/States "
+        f"--metric-name ExecutionsFailed --dimensions Name=StateMachineArn,Value={f['arn']} --statistic Sum --period 300 "
+        f"--evaluation-periods 1 --threshold 0 --comparison-operator GreaterThanThreshold --treat-missing-data notBreaching "
+        f"--alarm-actions {TOPIC}"),
+    "APIGW_NOT_OBSERVED": lambda f, cli: (
+        f"aws cloudwatch put-metric-alarm {cli} --alarm-name {f['name']}-5xx --namespace AWS/ApiGateway "
+        + (f"--metric-name 5XXError --dimensions Name=ApiName,Value={f['name']} " if "/restapis/" in f["arn"] else
+           f"--metric-name 5xx --dimensions Name=ApiId,Value={f['arn'].rsplit('/', 1)[-1]} ")
+        + f"--statistic Sum --period 300 --evaluation-periods 1 --threshold 5 --comparison-operator GreaterThanThreshold "
+        f"--treat-missing-data notBreaching --alarm-actions {TOPIC}"),
     "TAG_MISSING": lambda f, cli: f"aws resourcegroupstaggingapi tag-resources {cli} --resource-arn-list {f['arn']} --tags \"{f['tag']}\"",
 }
 # Alarms that count as watching a queue's backlog or a load balancer's errors.
@@ -197,22 +227,27 @@ ELB_METRICS = ("HTTPCode_ELB_5XX_Count", "HTTPCode_Target_5XX_Count", "UnHealthy
 CONNECT_ALARM_METRICS = ("CallsBreachingConcurrencyQuota", "ThrottledCalls", "ContactFlowFatalErrors", "ContactFlowErrors",
                          "ConcurrentCallsPercentage", "ConcurrentActiveChatsPercentage")
 CONNECT_FAILURE_METRICS = ("ThrottledCalls", "CallsBreachingConcurrencyQuota", "ContactFlowFatalErrors")
+SFN_ALARM_METRICS = ("ExecutionsFailed", "ExecutionsTimedOut", "ExecutionsAborted")
+API_ALARM_METRICS = ("5XXError", "5xx")
 # What each finding's sparkline shows: (namespace, metric, statistic) per resource type.
 SERIES = {"function": (("AWS/Lambda", "Invocations", "Sum"), ("AWS/Lambda", "Errors", "Sum")),
           "event_rule": (("AWS/Events", "Invocations", "Sum"), ("AWS/Events", "FailedInvocations", "Sum")),
-          "queue": (("AWS/SQS", "NumberOfMessagesSent", "Sum"), ("AWS/SQS", "ApproximateAgeOfOldestMessage", "Maximum"))}
+          "queue": (("AWS/SQS", "NumberOfMessagesSent", "Sum"), ("AWS/SQS", "ApproximateAgeOfOldestMessage", "Maximum")),
+          "state_machine": (("AWS/States", "ExecutionsStarted", "Sum"), ("AWS/States", "ExecutionsFailed", "Sum")),
+          "api": (("AWS/ApiGateway", "Count", "Sum"), ("AWS/ApiGateway", "5XXError", "Sum"))}
 # Configuration findings never outrank failures and missing alarms, whatever state their resource is in.
 CONFIGURATION = {"LAMBDA_RUNTIME", "LAMBDA_TRACING", "LOG_RETENTION", "SQS_DLQ", "ECS_INSIGHTS", "ECS_NO_LOGS", "S3_LIFECYCLE",
-                 "LAMBDA_PC_UNUSED", "TAG_MISSING", "EVENTS_TARGET_NO_DLQ", "CONNECT_FLOW_LOGS"}
+                 "LAMBDA_PC_UNUSED", "TAG_MISSING", "EVENTS_TARGET_NO_DLQ", "CONNECT_FLOW_LOGS", "STREAM_NO_FAILURE_HANDLING"}
 # What went wrong, as opposed to what is missing: a resource with one of these and a missing alarm is at risk.
 FAILURE_RULES = {"LAMBDA_ERRORS", "LAMBDA_THROTTLES", "SQS_MESSAGE_AGE", "DLQ_HAS_MESSAGES", "ECS_UNSTABLE",
-                 "ELB_NO_HEALTHY_TARGET", "EVENTS_FAILED", "CONNECT_FAILURES"}
+                 "ELB_NO_HEALTHY_TARGET", "EVENTS_FAILED", "CONNECT_FAILURES", "SFN_FAILED", "APIGW_5XX", "STREAM_ITERATOR_AGE"}
 CONSEQUENCES = {
     ("sns", "list_subscriptions_by_topic"): "Alarm chains end at the topic: whether anyone receives an alarm is UNVERIFIED.",
     ("sns", "list_topics"): "Alarm chains end at the topic: whether anyone receives an alarm is UNVERIFIED.",
     ("cloudformation", "describe_stacks"): "Stack membership only from aws:cloudformation:stack-name tags, which CloudFormation does not add to every type (not to SQS queues): an IDLE finding may be in a stack.",
-    ("apigateway", "get_rest_apis"): "API Gateway edges only from Lambda resource policies; stage logging and throttling not reviewed.",
-    ("apigatewayv2", "get_apis"): "API Gateway edges only from Lambda resource policies; stage logging and throttling not reviewed.",
+    ("apigateway", "get_rest_apis"): "REST APIs not reviewed: their 5xx errors and alarms unknown.",
+    ("apigatewayv2", "get_apis"): "HTTP APIs not reviewed: their 5xx errors and alarms unknown.",
+    ("stepfunctions", "list_state_machines"): "Step Functions not reviewed: failed executions and their alarms unknown.",
     ("dynamodb", "list_tables"): "DynamoDB tables not reviewed.",
     ("cloudtrail", "describe_trails"): "Unknown whether CloudTrail history older than 90 days is kept anywhere.",
     ("cloudtrail", "lookup_events"): "No creators from CloudTrail: owners from tags and stacks only.",
@@ -327,6 +362,8 @@ class Review:
         self.tags = self.load_tags()
         self.creators = self.load_creators()
         self.alarms = self.load_alarms()
+        self.parents = self.load_composites()
+        self.alarm_rules = self.load_alarm_rules()
         self.subscriptions = self.load_subscriptions()
         self.task_definitions = {c["params"]["taskDefinition"]: c["pages"][0].get("taskDefinition", {})
                                  for c in self.s.find("ecs", "describe_task_definition") if c["status"] == "ok" and c["pages"]}
@@ -397,6 +434,64 @@ class Review:
             alarms.append({**alarm, "dims": dims, "watches": watched - {None}})
         return sorted(alarms, key=lambda a: a["AlarmName"])
 
+    def load_composites(self):
+        """Child alarm name -> composite alarms whose rule fires on it, nested composites included."""
+        composites = self.s.items("cloudwatch", "describe_alarms", "CompositeAlarms")
+        children = {c["AlarmName"]: {ref.rsplit(":alarm:", 1)[-1] for ref in
+                                     re.findall(r'ALARM\(\s*"?([^")]+?)"?\s*\)', c.get("AlarmRule", ""))}
+                    for c in composites}
+        by_name = {c["AlarmName"]: c for c in composites}
+        parents = {}
+        for composite, names in children.items():
+            for name in names:
+                parents.setdefault(name, []).append(by_name[composite])
+        return parents
+
+    def load_alarm_rules(self):
+        """Enabled EventBridge rules with a target that take CloudWatch alarm state changes, with the alarm names or
+        ARNs they match (None: every alarm). PagerDuty, Opsgenie and Chatbot are often wired this way."""
+        out = []
+        for rule in self.s.items("events", "list_rules", "Rules"):
+            try:
+                pattern = json.loads(rule.get("EventPattern") or "{}")
+            except ValueError:
+                continue
+            if (rule.get("State") != "ENABLED" or "aws.cloudwatch" not in pattern.get("source", [])
+                    or "CloudWatch Alarm State Change" not in pattern.get("detail-type", [])
+                    or not self.s.items("events", "list_targets_by_rule", "Targets", Rule=rule["Name"])):
+                continue
+            names = pattern.get("detail", {}).get("alarmName") or pattern.get("resources")
+            out.append((rule["Name"], names))
+        return out
+
+    def alarm_rule(self, alarm):
+        """The first EventBridge rule that takes this alarm's state changes, or None."""
+        for rule, names in self.alarm_rules:
+            if names is None:
+                return rule
+            for wanted in names:
+                if wanted in (alarm["AlarmName"], alarm.get("AlarmArn")):
+                    return rule
+                if isinstance(wanted, dict) and "prefix" in wanted and alarm["AlarmName"].startswith(wanted["prefix"]):
+                    return rule
+                if isinstance(wanted, dict) and "prefix" not in wanted:
+                    return rule  # an operator this does not evaluate: count the route rather than claim nobody is told
+        return None
+
+    def routes(self, alarm):
+        """(action, via) for the alarm's own actions and those of composite alarms built on it."""
+        own = [(a, alarm["AlarmName"]) for a in (alarm.get("AlarmActions", []) if alarm.get("ActionsEnabled", True) else [])]
+        seen, todo, inherited = set(), list(self.parents.get(alarm["AlarmName"], [])), []
+        while todo:
+            parent = todo.pop()
+            if parent["AlarmName"] in seen:
+                continue
+            seen.add(parent["AlarmName"])
+            if parent.get("ActionsEnabled", True):
+                inherited += [(a, f"{alarm['AlarmName']} (in composite {parent['AlarmName']})") for a in parent.get("AlarmActions", [])]
+            todo += self.parents.get(parent["AlarmName"], [])
+        return own + sorted(inherited)
+
     def load_subscriptions(self):
         subs = {}
         for call in self.s.find("sns", "list_subscriptions_by_topic"):
@@ -435,6 +530,15 @@ class Review:
         for rule in self.s.items("events", "list_rules", "Rules"):
             if not rule.get("ManagedBy"):  # created and kept by another AWS service
                 self.add(rule["Arn"], "event_rule", rule["Name"], rule)
+        for machine in self.s.items("stepfunctions", "list_state_machines", "stateMachines"):
+            self.add(machine["stateMachineArn"], "state_machine", machine["name"], machine, to_dt(machine.get("creationDate")))
+        api_prefix = f"arn:aws:apigateway:{self.s.region}::"
+        for api in self.s.items("apigateway", "get_rest_apis", "items"):
+            self.add(f"{api_prefix}/restapis/{api['id']}", "api", api["name"], {**api, "kind": "rest"}, to_dt(api.get("createdDate")))
+        for api in self.s.items("apigatewayv2", "get_apis", "Items"):
+            if api.get("ProtocolType") == "HTTP":
+                self.add(f"{api_prefix}/apis/{api['ApiId']}", "api", api["Name"], {**api, "id": api["ApiId"], "kind": "http"},
+                         to_dt(api.get("CreatedDate")))
         for instance in self.s.items("connect", "list_instances", "InstanceSummaryList"):
             self.add(instance["Arn"], "connect_instance", instance.get("InstanceAlias") or instance["Id"], instance,
                      to_dt(instance.get("CreatedTime")))
@@ -490,6 +594,7 @@ class Review:
         self.edges.append((src, dst, kind))
 
     def load_edges(self):
+        apis = {r["raw"]["id"]: r["arn"] for r in self.resources.values() if r["type"] == "api"}
         for mapping in self.s.items("lambda", "list_event_source_mappings", "EventSourceMappings"):
             self.edge(mapping.get("EventSourceArn"), self.by_arn(mapping.get("FunctionArn")) or mapping.get("FunctionArn"), "triggers")
         for call in self.s.find("lambda", "get_policy"):
@@ -501,6 +606,8 @@ class Review:
                 principal = principal.get("Service") or principal.get("AWS") if isinstance(principal, dict) else principal
                 source = (statement.get("Condition", {}).get("ArnLike", {}).get("AWS:SourceArn")
                           or statement.get("Condition", {}).get("ArnEquals", {}).get("AWS:SourceArn"))
+                if source and source.startswith("arn:aws:execute-api:"):
+                    source = apis.get(source.split(":")[5].split("/")[0], source)
                 self.edge(source or f"principal:{principal}", fn, f"invokes ({principal})")
         for call in self.s.find("lambda", "list_function_event_invoke_configs"):
             fn = self.arn_of("function", call["params"]["FunctionName"])
@@ -682,23 +789,24 @@ class Review:
             if silent:
                 why.append(silent)
                 continue
-            actions = alarm.get("AlarmActions", []) if alarm.get("ActionsEnabled", True) else []
-            if not actions:
+            actions = self.routes(alarm)
+            rule = self.alarm_rule(alarm)
+            if not actions and not rule:
                 why.append(f"alarm {alarm['AlarmName']} has no action")
                 continue
-            for action in actions:
+            for action, via in actions:
                 if ":sns:" not in action:
-                    return True, f"alarm {alarm['AlarmName']} acts on {action.split(':')[2]}"
+                    return True, f"alarm {via} acts on {action.split(':')[2]}"
                 subs = self.subscriptions.get(action)
                 if subs is None:
                     # SNS delivers only to confirmed subscribers, so deliveries settle what the denied list cannot
                     topic = action.rsplit(":", 1)[-1]
                     delivered, failed = self.deliveries(topic)
                     if delivered:
-                        return True, (f"alarm {alarm['AlarmName']} → {topic} (subscribers cannot be read, but the topic "
+                        return True, (f"alarm {via} → {topic} (subscribers cannot be read, but the topic "
                                       f"delivered {delivered:,.0f} notification(s) in the window, from any alarm)")
                     if failed:
-                        why.append(f"alarm {alarm['AlarmName']} notifies {topic}, whose {failed:,.0f} deliveries in the "
+                        why.append(f"alarm {via} notifies {topic}, whose {failed:,.0f} deliveries in the "
                                    "window all failed")
                         continue
                     unknown = True
@@ -708,14 +816,16 @@ class Review:
                     topic = action.rsplit(":", 1)[-1]
                     delivered, failed = self.deliveries(topic)
                     if failed and not delivered:
-                        why.append(f"alarm {alarm['AlarmName']} notifies {topic}, whose {failed:,.0f} deliveries in the window "
+                        why.append(f"alarm {via} notifies {topic}, whose {failed:,.0f} deliveries in the window "
                                    "all failed")
                         continue
                     seen = ("deliveries not read" if delivered is None else
                             f"the topic delivered {delivered:,.0f} notification(s) in the window, from any alarm" if delivered else
                             "no delivery from the topic in the window: check the alarm fired")
-                    return True, f"alarm {alarm['AlarmName']} → {topic} ({plural(len(confirmed), 'confirmed subscriber')}; {seen})"
-                why.append(f"alarm {alarm['AlarmName']} notifies {action.rsplit(':', 1)[-1]}, which has no confirmed subscriber")
+                    return True, f"alarm {via} → {topic} ({plural(len(confirmed), 'confirmed subscriber')}; {seen})"
+                why.append(f"alarm {via} notifies {action.rsplit(':', 1)[-1]}, which has no confirmed subscriber")
+            if rule:
+                return True, f"alarm {alarm['AlarmName']} acts on EventBridge rule {rule}, which has a target"
         if unknown:
             return None, "alarm topic subscribers cannot be read"
         return False, "; ".join(why)
@@ -733,6 +843,9 @@ class Review:
                 if any(p in e[2] for p in ASYNC_PRINCIPALS) or str(e[0]).startswith(("rule:", "schedule:"))
                 or self.resources.get(e[0], {}).get("type") == "event_rule"
                 or e[2] in ("subscription", "notifies")]
+
+    def streamed(self, res):
+        return any(e[2] == "triggers" and any(k in str(e[0]) for k in (":kinesis:", ":dynamodb:")) for e in self.inbound(res["arn"]))
 
     def provisioned(self, res):
         """(qualifier, allocated, busiest day's utilisation or None if unknown, $ a month) per provisioned alias or version."""
@@ -844,9 +957,66 @@ class Review:
                     f"{cfg} --query DeadLetterConfig && aws lambda list-function-event-invoke-configs {self.cli} --function-name {name}")
             if raw.get("TracingConfig", {}).get("Mode") != "Active":
                 add("LAMBDA_TRACING", res, "tracing mode PassThrough", f"{cfg} --query TracingConfig")
-            last = max([d for d in bad_days] + [d for d, v in throttled.items() if v], default="")
+            streams = [m for m in self.s.items("lambda", "list_event_source_mappings", "EventSourceMappings")
+                       if self.by_arn(m.get("FunctionArn")) == res["arn"] and m.get("State") != "Disabled"
+                       and any(k in m.get("EventSourceArn", "") for k in (":kinesis:", ":dynamodb:"))]
+            stuck = [m for m in streams if not m.get("DestinationConfig", {}).get("OnFailure", {}).get("Destination")
+                     and m.get("MaximumRetryAttempts", -1) == -1 and m.get("MaximumRecordAgeInSeconds", -1) == -1]
+            if stuck:
+                add("STREAM_NO_FAILURE_HANDLING", res, f"{', '.join(outside_label(m['EventSourceArn']) for m in stuck)}: "
+                                                       "unlimited retries, no record age limit, no on-failure destination",
+                    f"aws lambda get-event-source-mapping {self.cli} --uuid {stuck[0]['UUID']} "
+                    '--query "[MaximumRetryAttempts,MaximumRecordAgeInSeconds,DestinationConfig]"')
+            ages = self.daily("AWS/Lambda", "IteratorAge", "Maximum", name) or {}
+            behind = sorted(d for d, v in ages.items() if v > STREAM_BEHIND_MS)
+            if streams and behind:
+                failing = True
+                add("STREAM_ITERATOR_AGE", res, f"oldest record read {max(ages.values()) / 3.6e6:.1f} h after it was written; "
+                                                f"over {STREAM_BEHIND_MS / 3.6e6:.0f} h on {len(behind)} day(s), "
+                                                f"last {self.ago(behind[-1])}",
+                    self.stats_cmd("AWS/Lambda", "IteratorAge", "Maximum", "FunctionName", name), days={d[:10] for d in behind})
+            last = max([d for d in bad_days] + [d for d, v in throttled.items() if v] + behind, default="")
             state[res["arn"]] = {"live": live, "failing": failing, "now": self.recent(last), "observed": observed,
                                  "route": why if observed else ""}
+
+        for res in self.by_type("state_machine"):
+            name, arn = res["name"], res["arn"]
+            started = self.metric("AWS/States", "ExecutionsStarted", "Sum", name)
+            live = None if started is None else sum(started) > 0
+            by_day = {}
+            for metric in ("ExecutionsFailed", "ExecutionsTimedOut"):
+                for day, value in (self.daily("AWS/States", metric, "Sum", name) or {}).items():
+                    if value:
+                        by_day[day[:10]] = by_day.get(day[:10], 0) + value
+            if by_day:
+                days = sorted(by_day)
+                add("SFN_FAILED", res, f"{int(sum(by_day.values()))} execution(s) failed or timed out on {len(days)} day(s), "
+                                       f"first {days[0]}, last {self.ago(days[-1])}",
+                    f"aws stepfunctions list-executions {self.cli} --state-machine-arn {arn} --status-filter FAILED",
+                    days=set(days))
+            observed, why = self.reach(lambda dims, a=arn: ("StateMachineArn", a) in dims, SFN_ALARM_METRICS)
+            if live and observed is False:
+                add("SFN_NOT_OBSERVED", res, why, self.alarm_query(arn))
+            state[arn] = {"live": live, "failing": bool(by_day), "now": bool(by_day) and self.recent(max(by_day)),
+                          "observed": observed, "route": why if observed else ""}
+
+        for res in self.by_type("api"):
+            raw, name = res["raw"], res["name"]
+            dimension, value = ("ApiName", name) if raw["kind"] == "rest" else ("ApiId", raw["id"])
+            requests = self.daily("AWS/ApiGateway", "Count", "Sum", name)
+            live = None if requests is None else sum(requests.values()) > 0
+            errors = self.daily("AWS/ApiGateway", "5XXError", "Sum", name) or {}
+            bad = sorted(d for d, e in errors.items() if e and requests.get(d) and e / requests[d] > ERROR_RATE)
+            if bad:
+                add("APIGW_5XX", res, f"{int(sum(errors.values()))} 5xx responses in {int(sum(requests.values()))} requests; "
+                                      f"{len(bad)} day(s) above 10 %, first {bad[0][:10]}, last {self.ago(bad[-1])}",
+                    self.stats_cmd("AWS/ApiGateway", "5XXError" if raw["kind"] == "rest" else "5xx", "Sum", dimension, value),
+                    days={d[:10] for d in bad})
+            observed, why = self.reach(lambda dims, d=dimension, v=value: (d, v) in dims, API_ALARM_METRICS)
+            if live and observed is False:
+                add("APIGW_NOT_OBSERVED", res, why, self.alarm_query(value))
+            state[res["arn"]] = {"live": live, "failing": bool(bad), "now": bool(bad) and self.recent(bad[-1]),
+                                 "observed": observed, "route": why if observed else ""}
 
         for res in self.by_type("event_rule"):
             raw, name = res["raw"], res["name"]
@@ -979,7 +1149,9 @@ class Review:
         for res in self.by_type("cluster"):
             services = services_by_cluster.get(res["arn"], [])
             if not any(not state.get(s["arn"], {}).get("idle") for s in services):
-                if not self.s.blind("ecs", "describe_services"):
+                # a rule or schedule may run tasks on it without any service
+                if (not self.s.blind("ecs", "describe_services") and not self.touching(res["arn"])
+                        and not self.stacks.get(res["arn"])):
                     add("IDLE", res, "no running service", f"aws ecs list-services {self.cli} --cluster {res['name']}")
                     state[res["arn"]] = {"idle": True}
                 continue
@@ -989,7 +1161,7 @@ class Review:
                     f"aws ecs describe-clusters {self.cli} --clusters {res['name']} --include SETTINGS --query \"clusters[].settings\"")
             state[res["arn"]] = {"live": any(state.get(s["arn"], {}).get("live") for s in services), "failing": False, "observed": None}
 
-        functions = {r["name"] for r in self.by_type("function")}
+        functions = {r["name"] for r in self.resources.values() if r["type"] == "function"}  # AWS-managed ones too
         for res in self.by_type("log_group"):
             name = res["name"]
             owner_fn = name.removeprefix("/aws/lambda/") if name.startswith("/aws/lambda/") else None
@@ -1089,10 +1261,11 @@ class Review:
                     f"aws s3api get-bucket-lifecycle-configuration {self.cli} --bucket {name}")
             state[res["arn"]] = {"live": None, "failing": False, "observed": None}
 
-        for topic in sorted({a for alarm in self.alarms or [] for a in alarm.get("AlarmActions", []) if ":sns:" in a}):
+        every_alarm = (self.alarms or []) + self.s.items("cloudwatch", "describe_alarms", "CompositeAlarms")
+        for topic in sorted({a for alarm in every_alarm for a in alarm.get("AlarmActions", []) if ":sns:" in a}):
             if self.subscriptions.get(topic, None) is None:
                 res = self.resources.get(topic) or {"arn": topic, "type": "topic", "name": topic.rsplit(":", 1)[-1]}
-                users = sorted(a["AlarmName"] for a in self.alarms if topic in a.get("AlarmActions", []))
+                users = sorted(a["AlarmName"] for a in every_alarm if topic in a.get("AlarmActions", []))
                 delivered, failed = self.deliveries(topic.rsplit(":", 1)[-1])
                 seen = ("" if delivered is None else
                         f"; it delivered {delivered:,.0f} notification(s) in the window, so someone was subscribed" if delivered else
@@ -1124,7 +1297,8 @@ def tier(finding, state):
     return 4
 
 
-IAM_PREFIX = {"elbv2": "elasticloadbalancing", "resourcegroupstaggingapi": "tag", "apigatewayv2": "apigateway"}
+IAM_PREFIX = {"elbv2": "elasticloadbalancing", "resourcegroupstaggingapi": "tag", "apigatewayv2": "apigateway",
+              "stepfunctions": "states"}
 
 
 def iam_action(service, operation):
@@ -1158,6 +1332,8 @@ def outside_label(ref):
             return f"{kind} {ref.removeprefix(prefix)}"
     if ref.startswith("arn:aws:execute-api:"):
         return "API " + ref.split(":")[5].split("/")[0]
+    if ":dynamodb:" in ref and "/stream/" in ref:  # the stream label is a timestamp, with colons of its own
+        return ref.split(":table/", 1)[-1].split("/", 1)[0] + " stream"
     return ref.rsplit(":", 1)[-1].rsplit("/", 1)[-1] or ref
 
 
@@ -1424,12 +1600,15 @@ def find_scopes(review, labels, phrase):
 # Monitoring coverage: per live resource type, the columns a team would want, and which rule decides each cell.
 MONITORING = {
     "function": (("Logs kept", "LOG_RETENTION", "logs"), ("Failure alarm", "LAMBDA_NOT_OBSERVED", "self"),
-                 ("Failed async events kept", "LAMBDA_ASYNC_FAILURE", "async"), ("Tracing", "LAMBDA_TRACING", "self")),
+                 ("Failed async events kept", "LAMBDA_ASYNC_FAILURE", "async"), ("Tracing", "LAMBDA_TRACING", "self"),
+                 ("Stream failures bounded", "STREAM_NO_FAILURE_HANDLING", "stream")),
     "queue": (("Backlog alarm", "SQS_NOT_OBSERVED", "self"), ("Dead-letter queue", "SQS_DLQ", "self"),
               ("Its DLQ alarmed", "DLQ_NOT_OBSERVED", "dlq")),
     "service": (("Logs kept", "ECS_NO_LOGS", "self"), ("Failure alarm", "ECS_NOT_OBSERVED", "self"),
                 ("Container Insights", "ECS_INSIGHTS", "cluster")),
     "load_balancer": (("Error alarm", "ELB_NOT_OBSERVED", "self"),),
+    "state_machine": (("Failure alarm", "SFN_NOT_OBSERVED", "self"),),
+    "api": (("Error alarm", "APIGW_NOT_OBSERVED", "self"),),
     "event_rule": (("Failure alarm", "EVENTS_NOT_OBSERVED", "self"), ("Undelivered events kept", "EVENTS_TARGET_NO_DLQ", "self")),
     "connect_instance": (("Failure alarm", "CONNECT_NOT_OBSERVED", "self"), ("Flow logs", "CONNECT_FLOW_LOGS", "self")),
 }
@@ -1479,7 +1658,8 @@ def monitoring(review, state, findings):
                 continue
             targets = {"self": res["arn"], "logs": review.arn_of("log_group", f"/aws/lambda/{res['name']}"),
                        "dlq": dlq_of.get(res["arn"]), "cluster": res["raw"].get("clusterArn"),
-                       "async": res["arn"] if kind == "function" and review.async_sources(res) else None}
+                       "async": res["arn"] if kind == "function" and review.async_sources(res) else None,
+                       "stream": res["arn"] if kind == "function" and review.streamed(res) else None}
             cells = []
             for title, rule, where in columns:
                 target = targets[where]
@@ -1550,7 +1730,7 @@ DECISION_FIELDS = ("title", "observed", "matters", "unknown", "check", "cites", 
 
 
 def checked_command(check, what):
-    if not READ_ONLY.match(check) or re.search(r"[;&|<>`$]", check):
+    if not READ_ONLY.match(check) or re.search(r"[;&|<>`$\r\n]", check):
         raise ValueError(f"{what}: check must be one read-only aws command, got {check!r}")
 
 

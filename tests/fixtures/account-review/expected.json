@@ -39,7 +39,12 @@
     ["EVENTS_TARGET_NO_DLQ", "arv-cron", 4],
     ["EVENTS_FAILED", "arv-events-refused", 1],
     ["EVENTS_NOT_OBSERVED", "arv-events-refused", 1],
-    ["EVENTS_TARGET_NO_DLQ", "arv-events-refused", 4]
+    ["EVENTS_TARGET_NO_DLQ", "arv-events-refused", 4],
+    ["SFN_FAILED", "arv-flow-failing", 1],
+    ["SFN_NOT_OBSERVED", "arv-flow-failing", 1],
+    ["APIGW_5XX", "arv-http-api", 1],
+    ["APIGW_NOT_OBSERVED", "arv-http-api", 1],
+    ["STREAM_NO_FAILURE_HANDLING", "arv-failing", 4]
   ],
   "admin_owners": {
     "arv-stack-queue": "stack arv-stack",
@@ -49,7 +54,9 @@
     "remove": [
       ["LAMBDA_NOT_OBSERVED", "arv-dead-topic", 2],
       ["SQS_DLQ", "arv-stack-queue", 4],
-      ["SQS_DLQ", "arv-desk-stack-queue", 4]
+      ["SQS_DLQ", "arv-desk-stack-queue", 4],
+      ["APIGW_5XX", "arv-http-api", 1],
+      ["APIGW_NOT_OBSERVED", "arv-http-api", 1]
     ],
     "add": [
       ["ALARM_TOPIC_UNVERIFIED", "arv-alerts", 0],
@@ -57,6 +64,6 @@
       ["IDLE", "arv-stack-queue", 5],
       ["IDLE", "arv-desk-stack-queue", 5]
     ],
-    "why": "Subscriptions are denied, so the dead topic is UNVERIFIED instead of a finding. CloudFormation is denied and does not tag SQS queues, so the stack's queue looks idle; its IDLE detail says membership came from tags only. The arv-desk stack's queue behaves the same way."
+    "why": "Subscriptions are denied, so the dead topic is UNVERIFIED instead of a finding. CloudFormation is denied and does not tag SQS queues, so the stack's queue looks idle; its IDLE detail says membership came from tags only. The arv-desk stack's queue behaves the same way. API Gateway is denied, so the failing HTTP API is not reviewed."
   }
 }

@@ -6,7 +6,27 @@
    "operation": "get_rest_apis",
    "pages": [
     {
-     "items": []
+     "items": [
+      {
+       "apiKeySource": "HEADER",
+       "apiStatus": "AVAILABLE",
+       "createdDate": "2026-12-05 13:31:08+05:30",
+       "disableExecuteApiEndpoint": false,
+       "endpointConfiguration": {
+        "ipAddressType": "ipv4",
+        "types": [
+         "REGIONAL"
+        ]
+       },
+       "id": "bt3djanzdl",
+       "name": "arv-rest-api",
+       "rootResourceId": "z4qsrefar9",
+       "securityPolicy": "TLS_1_0",
+       "tags": {
+        "review-fixture": "account-review"
+       }
+      }
+     ]
     }
    ],
    "params": {},
@@ -17,7 +37,22 @@
    "operation": "get_apis",
    "pages": [
     {
-     "Items": []
+     "Items": [
+      {
+       "ApiEndpoint": "https://v9nk7gvyi9.execute-api.us-west-2.amazonaws.com",
+       "ApiId": "v9nk7gvyi9",
+       "ApiKeySelectionExpression": "$request.header.x-api-key",
+       "CreatedDate": "2026-12-05 08:01:22+00:00",
+       "DisableExecuteApiEndpoint": false,
+       "IpAddressType": "ipv4",
+       "Name": "arv-http-api",
+       "ProtocolType": "HTTP",
+       "RouteSelectionExpression": "$request.method $request.path",
+       "Tags": {
+        "review-fixture": "account-review"
+       }
+      }
+     ]
     }
    ],
    "params": {},
@@ -119,7 +154,7 @@
     {
      "Stacks": [
       {
-       "CreationTime": "2026-12-04 12:36:02.355000+00:00",
+       "CreationTime": "2026-12-05 08:01:07.760000+00:00",
        "DeploymentConfig": {
         "DisableRollback": false,
         "Mode": "STANDARD"
@@ -131,13 +166,13 @@
        "EnableTerminationProtection": false,
        "LastOperations": [
         {
-         "OperationId": "44074a70-efdf-11f1-a90e-0afdcf82b8a7",
+         "OperationId": "06e6a6b0-f082-11f1-9637-0affdcfb7955",
          "OperationType": "CREATE_STACK"
         }
        ],
        "NotificationARNs": [],
        "RollbackConfiguration": {},
-       "StackId": "arn:aws:cloudformation:us-west-2:111122223333:stack/arv-stack/440611f0-efdf-11f1-a90e-0afdcf82b8a7",
+       "StackId": "arn:aws:cloudformation:us-west-2:111122223333:stack/arv-stack/06e5bc50-f082-11f1-9637-0affdcfb7955",
        "StackName": "arv-stack",
        "StackStatus": "CREATE_COMPLETE",
        "Tags": [
@@ -148,7 +183,7 @@
        ]
       },
       {
-       "CreationTime": "2026-12-04 12:36:01.249000+00:00",
+       "CreationTime": "2026-12-05 08:01:05.725000+00:00",
        "DeploymentConfig": {
         "DisableRollback": false,
         "Mode": "STANDARD"
@@ -160,13 +195,13 @@
        "EnableTerminationProtection": false,
        "LastOperations": [
         {
-         "OperationId": "435f71b0-efdf-11f1-aaa5-06ffe0760c59",
+         "OperationId": "05affb70-f082-11f1-89e8-062e3fcbf803",
          "OperationType": "CREATE_STACK"
         }
        ],
        "NotificationARNs": [],
        "RollbackConfiguration": {},
-       "StackId": "arn:aws:cloudformation:us-west-2:111122223333:stack/arv-desk-stack/435e6040-efdf-11f1-aaa5-06ffe0760c59",
+       "StackId": "arn:aws:cloudformation:us-west-2:111122223333:stack/arv-desk-stack/05af1110-f082-11f1-89e8-062e3fcbf803",
        "StackName": "arv-desk-stack",
        "StackStatus": "CREATE_COMPLETE",
        "Tags": [
@@ -196,7 +231,7 @@
        "DriftInformation": {
         "StackResourceDriftStatus": "NOT_CHECKED"
        },
-       "LastUpdatedTimestamp": "2026-12-04 12:37:06.411000+00:00",
+       "LastUpdatedTimestamp": "2026-12-05 08:02:10.643000+00:00",
        "LogicalResourceId": "Queue",
        "PhysicalResourceId": "https://sqs.us-west-2.amazonaws.com/111122223333/arv-desk-stack-queue",
        "ResourceStatus": "CREATE_COMPLETE",
@@ -220,7 +255,7 @@
        "DriftInformation": {
         "StackResourceDriftStatus": "NOT_CHECKED"
        },
-       "LastUpdatedTimestamp": "2026-12-04 12:37:07.567000+00:00",
+       "LastUpdatedTimestamp": "2026-12-05 08:02:12.829000+00:00",
        "LogicalResourceId": "Queue",
        "PhysicalResourceId": "https://sqs.us-west-2.amazonaws.com/111122223333/arv-stack-queue",
        "ResourceStatus": "CREATE_COMPLETE",
@@ -251,6 +286,25 @@
    "pages": [
     {
      "Events": [
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"domain\": \"vpc\", \"tagSpecificationSet\": {\"items\": [{\"resourceType\": \"elastic-ip\", \"tags\": [{\"key\": \"review-fixture\", \"value\": \"account-review\"}, {\"key\": \"Name\", \"value\": \"arv-idle-eip\"}]}]}}}",
+       "EventId": "7a1d46c0-1b04-4051-890b-c2aa39a848f0",
+       "EventName": "AllocateAddress",
+       "EventSource": "ec2.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:06+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "192.0.2.1",
+         "ResourceType": "AWS::EC2::EIP"
+        },
+        {
+         "ResourceName": "eipalloc-0ef1728e42d887ad7",
+         "ResourceType": "AWS::EC2::EIP"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
       {
        "CloudTrailEvent": "{\"requestParameters\": {\"domain\": \"vpc\", \"tagSpecificationSet\": {\"items\": [{\"resourceType\": \"elastic-ip\", \"tags\": [{\"key\": \"review-fixture\", \"value\": \"account-review\"}, {\"key\": \"Name\", \"value\": \"arv-idle-eip\"}]}]}}}",
        "EventId": "3df5b9da-04e7-4f50-b2d0-ccc6b9ecb8df",
@@ -312,14 +366,14 @@
     }
    ],
    "params": {
-    "EndTime": "2026-12-04T12:50:00Z",
+    "EndTime": "2026-12-05T08:13:00Z",
     "LookupAttributes": [
      {
       "AttributeKey": "EventName",
       "AttributeValue": "AllocateAddress"
      }
     ],
-    "StartTime": "2026-09-06T00:00:00Z"
+    "StartTime": "2026-09-07T00:00:00Z"
    },
    "service": "cloudtrail",
    "status": "ok"
@@ -329,6 +383,67 @@
    "pages": [
     {
      "Events": [
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"apiKeySelectionExpression\": \"$request.header.x-api-key\", \"name\": \"arv-http-api\", \"protocolType\": \"HTTP\", \"routeSelectionExpression\": \"$request.method $request.path\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "02043f95-e296-4183-8028-031c97f951ab",
+       "EventName": "CreateApi",
+       "EventSource": "apigateway.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:22+05:30",
+       "ReadOnly": "false",
+       "Resources": [],
+       "Username": "sandbox-admin"
+      }
+     ]
+    }
+   ],
+   "params": {
+    "EndTime": "2026-12-05T08:13:00Z",
+    "LookupAttributes": [
+     {
+      "AttributeKey": "EventName",
+      "AttributeValue": "CreateApi"
+     }
+    ],
+    "StartTime": "2026-09-07T00:00:00Z"
+   },
+   "service": "cloudtrail",
+   "status": "ok"
+  },
+  {
+   "operation": "lookup_events",
+   "pages": [
+    {
+     "Events": [
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"CreateBucketConfiguration\": {\"LocationConstraint\": \"us-west-2\", \"Tags\": {\"Tag\": {\"Key\": \"review-fixture\", \"Value\": \"account-review\"}}, \"xmlns\": \"http://s3.amazonaws.com/doc/2006-03-01/\"}, \"Host\": \"arv-no-lifecycle-111122223333.s3.us-west-2.amazonaws.com\", \"bucketName\": \"arv-no-lifecycle-111122223333\", \"x-amz-acl\": \"private\"}}",
+       "EventId": "9524600a-5f26-4304-b77e-b6562ad83daf",
+       "EventName": "CreateBucket",
+       "EventSource": "s3.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:12+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-no-lifecycle-111122223333",
+         "ResourceType": "AWS::S3::Bucket"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"CreateBucketConfiguration\": {\"LocationConstraint\": \"us-west-2\", \"Tags\": {\"Tag\": {\"Key\": \"review-fixture\", \"Value\": \"account-review\"}}, \"xmlns\": \"http://s3.amazonaws.com/doc/2006-03-01/\"}, \"Host\": \"arv-good-111122223333.s3.us-west-2.amazonaws.com\", \"bucketName\": \"arv-good-111122223333\", \"x-amz-acl\": \"private\"}}",
+       "EventId": "196f6f9d-de2c-4ebe-b195-fe27b97bdbf7",
+       "EventName": "CreateBucket",
+       "EventSource": "s3.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:05+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-good-111122223333",
+         "ResourceType": "AWS::S3::Bucket"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
       {
        "CloudTrailEvent": "{\"requestParameters\": {\"CreateBucketConfiguration\": {\"LocationConstraint\": \"us-west-2\", \"Tags\": {\"Tag\": {\"Key\": \"review-fixture\", \"Value\": \"account-review\"}}, \"xmlns\": \"http://s3.amazonaws.com/doc/2006-03-01/\"}, \"Host\": \"arv-no-lifecycle-111122223333.s3.us-west-2.amazonaws.com\", \"bucketName\": \"arv-no-lifecycle-111122223333\", \"x-amz-acl\": \"private\"}}",
        "EventId": "5b1292f7-659f-461a-b053-8530bcd9010c",
@@ -483,14 +598,14 @@
     }
    ],
    "params": {
-    "EndTime": "2026-12-04T12:50:00Z",
+    "EndTime": "2026-12-05T08:13:00Z",
     "LookupAttributes": [
      {
       "AttributeKey": "EventName",
       "AttributeValue": "CreateBucket"
      }
     ],
-    "StartTime": "2026-09-06T00:00:00Z"
+    "StartTime": "2026-09-07T00:00:00Z"
    },
    "service": "cloudtrail",
    "status": "ok"
@@ -500,6 +615,36 @@
    "pages": [
     {
      "Events": [
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"clusterName\": \"arv-good\", \"settings\": [{\"name\": \"containerInsights\", \"value\": \"enabled\"}], \"tags\": [{\"key\": \"review-fixture\", \"value\": \"account-review\"}]}}",
+       "EventId": "e14c4025-afb4-437e-ac8c-38845085be49",
+       "EventName": "CreateCluster",
+       "EventSource": "ecs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:06+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-good",
+         "ResourceType": "AWS::ECS::Cluster"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"clusterName\": \"arv-plain\", \"settings\": [{\"name\": \"containerInsights\", \"value\": \"disabled\"}], \"tags\": [{\"key\": \"review-fixture\", \"value\": \"account-review\"}]}}",
+       "EventId": "be021314-2b91-4a77-9ee6-54f8f900427d",
+       "EventName": "CreateCluster",
+       "EventSource": "ecs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:05+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-plain",
+         "ResourceType": "AWS::ECS::Cluster"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
       {
        "CloudTrailEvent": "{\"requestParameters\": {\"clusterName\": \"arv-plain\", \"settings\": [{\"name\": \"containerInsights\", \"value\": \"disabled\"}], \"tags\": [{\"key\": \"review-fixture\", \"value\": \"account-review\"}]}}",
        "EventId": "982d4f45-d151-48db-8ea0-517153c3d146",
@@ -654,14 +799,14 @@
     }
    ],
    "params": {
-    "EndTime": "2026-12-04T12:50:00Z",
+    "EndTime": "2026-12-05T08:13:00Z",
     "LookupAttributes": [
      {
       "AttributeKey": "EventName",
       "AttributeValue": "CreateCluster"
      }
     ],
-    "StartTime": "2026-09-06T00:00:00Z"
+    "StartTime": "2026-09-07T00:00:00Z"
    },
    "service": "cloudtrail",
    "status": "ok"
@@ -671,6 +816,201 @@
    "pages": [
     {
      "Events": [
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"code\": {}, \"description\": \"\", \"environment\": {}, \"functionName\": \"arv-provisioned\", \"handler\": \"ok.handler\", \"memorySize\": 128, \"packageType\": \"Zip\", \"publish\": true, \"role\": \"arn:aws:iam::111122223333:role/arv-fixture-fn\", \"runtime\": \"python3.13\", \"tags\": {\"review-fixture\": \"account-review\"}, \"timeout\": 10, \"tracingConfig\": {\"mode\": \"Active\"}}}",
+       "EventId": "5068aa37-0599-4f2b-89d4-44184c847a71",
+       "EventName": "CreateFunction20150331",
+       "EventSource": "lambda.amazonaws.com",
+       "EventTime": "2026-12-05 13:33:14+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-provisioned",
+         "ResourceType": "AWS::Lambda::Function"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"code\": {}, \"description\": \"\", \"environment\": {}, \"functionName\": \"arv-dead-topic\", \"handler\": \"ok.handler\", \"memorySize\": 128, \"packageType\": \"Zip\", \"publish\": false, \"role\": \"arn:aws:iam::111122223333:role/arv-fixture-fn\", \"runtime\": \"python3.13\", \"tags\": {\"review-fixture\": \"account-review\"}, \"timeout\": 10, \"tracingConfig\": {\"mode\": \"Active\"}}}",
+       "EventId": "8cbdc339-a4a4-431c-aedd-3bb100aed5f3",
+       "EventName": "CreateFunction20150331",
+       "EventSource": "lambda.amazonaws.com",
+       "EventTime": "2026-12-05 13:33:07+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-dead-topic",
+         "ResourceType": "AWS::Lambda::Function"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"code\": {}, \"description\": \"\", \"environment\": {}, \"functionName\": \"arv-worker\", \"handler\": \"fail.handler\", \"memorySize\": 128, \"packageType\": \"Zip\", \"publish\": false, \"role\": \"arn:aws:iam::111122223333:role/arv-fixture-fn\", \"runtime\": \"python3.13\", \"tags\": {\"review-fixture\": \"account-review\"}, \"timeout\": 10, \"tracingConfig\": {\"mode\": \"Active\"}}}",
+       "EventId": "2c67d982-f0a0-4ba0-83f5-90ea7a3ba5ed",
+       "EventName": "CreateFunction20150331",
+       "EventSource": "lambda.amazonaws.com",
+       "EventTime": "2026-12-05 13:33:00+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-worker",
+         "ResourceType": "AWS::Lambda::Function"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"code\": {}, \"description\": \"\", \"environment\": {}, \"functionName\": \"arv-no-retention\", \"handler\": \"ok.handler\", \"memorySize\": 128, \"packageType\": \"Zip\", \"publish\": false, \"role\": \"arn:aws:iam::111122223333:role/arv-fixture-fn\", \"runtime\": \"python3.13\", \"tags\": {\"review-fixture\": \"account-review\"}, \"timeout\": 10, \"tracingConfig\": {\"mode\": \"Active\"}}}",
+       "EventId": "9b7e2a0b-c993-47f6-a982-0d29c235457c",
+       "EventName": "CreateFunction20150331",
+       "EventSource": "lambda.amazonaws.com",
+       "EventTime": "2026-12-05 13:32:53+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-no-retention",
+         "ResourceType": "AWS::Lambda::Function"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"code\": {}, \"description\": \"\", \"environment\": {}, \"functionName\": \"arv-cron\", \"handler\": \"ok.handler\", \"memorySize\": 128, \"packageType\": \"Zip\", \"publish\": false, \"role\": \"arn:aws:iam::111122223333:role/arv-fixture-fn\", \"runtime\": \"python3.13\", \"tags\": {\"review-fixture\": \"account-review\"}, \"timeout\": 10, \"tracingConfig\": {\"mode\": \"Active\"}}}",
+       "EventId": "b5efbfb0-f6d7-406f-b4ab-34fdcbfcaa48",
+       "EventName": "CreateFunction20150331",
+       "EventSource": "lambda.amazonaws.com",
+       "EventTime": "2026-12-05 13:32:45+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-cron",
+         "ResourceType": "AWS::Lambda::Function"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"code\": {}, \"description\": \"\", \"environment\": {}, \"functionName\": \"arv-orphan\", \"handler\": \"ok.handler\", \"memorySize\": 128, \"packageType\": \"Zip\", \"publish\": false, \"role\": \"arn:aws:iam::111122223333:role/arv-fixture-fn\", \"runtime\": \"python3.13\", \"tags\": {\"review-fixture\": \"account-review\"}, \"timeout\": 10, \"tracingConfig\": {\"mode\": \"Active\"}}}",
+       "EventId": "b54d6e2e-7d0a-484b-9dc6-743c58c08d2e",
+       "EventName": "CreateFunction20150331",
+       "EventSource": "lambda.amazonaws.com",
+       "EventTime": "2026-12-05 13:32:38+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-orphan",
+         "ResourceType": "AWS::Lambda::Function"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"code\": {}, \"description\": \"\", \"environment\": {}, \"functionName\": \"arv-alarm-no-action\", \"handler\": \"ok.handler\", \"memorySize\": 128, \"packageType\": \"Zip\", \"publish\": false, \"role\": \"arn:aws:iam::111122223333:role/arv-fixture-fn\", \"runtime\": \"python3.13\", \"tags\": {\"review-fixture\": \"account-review\"}, \"timeout\": 10, \"tracingConfig\": {\"mode\": \"Active\"}}}",
+       "EventId": "a0ecefe4-8c32-4369-a520-6fb41dbf9ec4",
+       "EventName": "CreateFunction20150331",
+       "EventSource": "lambda.amazonaws.com",
+       "EventTime": "2026-12-05 13:32:31+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-alarm-no-action",
+         "ResourceType": "AWS::Lambda::Function"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"code\": {}, \"description\": \"\", \"environment\": {}, \"functionName\": \"arv-failing\", \"handler\": \"fail.handler\", \"memorySize\": 128, \"packageType\": \"Zip\", \"publish\": false, \"role\": \"arn:aws:iam::111122223333:role/arv-fixture-fn\", \"runtime\": \"python3.13\", \"tags\": {\"review-fixture\": \"account-review\"}, \"timeout\": 10, \"tracingConfig\": {\"mode\": \"Active\"}}}",
+       "EventId": "6e187086-8566-4e75-8359-541a12f78595",
+       "EventName": "CreateFunction20150331",
+       "EventSource": "lambda.amazonaws.com",
+       "EventTime": "2026-12-05 13:32:24+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-failing",
+         "ResourceType": "AWS::Lambda::Function"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"code\": {}, \"description\": \"\", \"environment\": {}, \"functionName\": \"arv-good\", \"handler\": \"ok.handler\", \"memorySize\": 128, \"packageType\": \"Zip\", \"publish\": false, \"role\": \"arn:aws:iam::111122223333:role/arv-fixture-fn\", \"runtime\": \"python3.13\", \"tags\": {\"owner\": \"platform-team\", \"review-fixture\": \"account-review\"}, \"timeout\": 10, \"tracingConfig\": {\"mode\": \"Active\"}}}",
+       "EventId": "893d123e-d94b-4369-9c51-54934f9d5be9",
+       "EventName": "CreateFunction20150331",
+       "EventSource": "lambda.amazonaws.com",
+       "EventTime": "2026-12-05 13:32:17+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-good",
+         "ResourceType": "AWS::Lambda::Function"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"code\": {}, \"description\": \"\", \"environment\": {}, \"functionName\": \"arv-duration-only\", \"handler\": \"ok.handler\", \"memorySize\": 128, \"packageType\": \"Zip\", \"publish\": false, \"role\": \"arn:aws:iam::111122223333:role/arv-fixture-fn\", \"runtime\": \"python3.13\", \"tags\": {\"review-fixture\": \"account-review\"}, \"timeout\": 10, \"tracingConfig\": {\"mode\": \"Active\"}}}",
+       "EventId": "ced48eae-7204-4b81-9e79-f3247799a85a",
+       "EventName": "CreateFunction20150331",
+       "EventSource": "lambda.amazonaws.com",
+       "EventTime": "2026-12-05 13:32:10+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-duration-only",
+         "ResourceType": "AWS::Lambda::Function"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"code\": {}, \"description\": \"\", \"environment\": {}, \"functionName\": \"arv-no-alarm\", \"handler\": \"ok.handler\", \"memorySize\": 128, \"packageType\": \"Zip\", \"publish\": false, \"role\": \"arn:aws:iam::111122223333:role/arv-fixture-fn\", \"runtime\": \"python3.13\", \"tags\": {\"review-fixture\": \"account-review\"}, \"timeout\": 10, \"tracingConfig\": {\"mode\": \"PassThrough\"}}}",
+       "EventId": "325ef7f0-c975-4e52-ad6e-47bc78fd0200",
+       "EventName": "CreateFunction20150331",
+       "EventSource": "lambda.amazonaws.com",
+       "EventTime": "2026-12-05 13:32:02+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-no-alarm",
+         "ResourceType": "AWS::Lambda::Function"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"code\": {}, \"description\": \"\", \"environment\": {}, \"functionName\": \"arv-old-runtime\", \"handler\": \"ok.handler\", \"memorySize\": 128, \"packageType\": \"Zip\", \"publish\": false, \"role\": \"arn:aws:iam::111122223333:role/arv-fixture-fn\", \"runtime\": \"python3.9\", \"tags\": {\"review-fixture\": \"account-review\"}, \"timeout\": 10, \"tracingConfig\": {\"mode\": \"Active\"}}}",
+       "EventId": "bc9a7a5e-001e-4d11-b7a6-17a62dc75f93",
+       "EventName": "CreateFunction20150331",
+       "EventSource": "lambda.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:55+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-old-runtime",
+         "ResourceType": "AWS::Lambda::Function"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"code\": {}, \"description\": \"\", \"environment\": {}, \"functionName\": \"arv-desk-api\", \"handler\": \"ok.handler\", \"memorySize\": 128, \"packageType\": \"Zip\", \"publish\": false, \"role\": \"arn:aws:iam::111122223333:role/arv-fixture-fn\", \"runtime\": \"python3.13\", \"tags\": {\"Project\": \"arv-desk\", \"review-fixture\": \"account-review\"}, \"timeout\": 10}}",
+       "EventId": "5e744b44-75c1-4fe9-a463-4b4562000968",
+       "EventName": "CreateFunction20150331",
+       "EventSource": "lambda.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:48+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-desk-api",
+         "ResourceType": "AWS::Lambda::Function"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
       {
        "CloudTrailEvent": "{\"requestParameters\": {\"code\": {}, \"description\": \"\", \"environment\": {}, \"functionName\": \"arv-failing\", \"handler\": \"fail.handler\", \"memorySize\": 128, \"packageType\": \"Zip\", \"publish\": false, \"role\": \"arn:aws:iam::111122223333:role/arv-fixture-fn\", \"runtime\": \"python3.13\", \"tags\": {\"review-fixture\": \"account-review\"}, \"timeout\": 10, \"tracingConfig\": {\"mode\": \"Active\"}}}",
        "EventId": "0b0bd90b-dd14-46c9-b42a-0de4bd0d2246",
@@ -1225,7 +1565,12 @@
         }
        ],
        "Username": "sandbox-admin"
-      },
+      }
+     ],
+     "NextToken": "dRwsBupAe+sDa3Z9AcVOzuYJ/j6f8CwU+sl9yf6KSynhOrE6dBJpaMpnYE/ymRiR"
+    },
+    {
+     "Events": [
       {
        "CloudTrailEvent": "{\"requestParameters\": {\"code\": {}, \"description\": \"\", \"environment\": {}, \"functionName\": \"arv-duration-only\", \"handler\": \"ok.handler\", \"memorySize\": 128, \"packageType\": \"Zip\", \"publish\": false, \"role\": \"arn:aws:iam::111122223333:role/arv-fixture-fn\", \"runtime\": \"python3.13\", \"tags\": {\"review-fixture\": \"account-review\"}, \"timeout\": 10, \"tracingConfig\": {\"mode\": \"Active\"}}}",
        "EventId": "ec73039c-e1a7-4dcf-b5d7-80321c49a5c7",
@@ -1420,12 +1765,7 @@
         }
        ],
        "Username": "sandbox-admin"
-      }
-     ],
-     "NextToken": "zDC/DGJCla/u8FWyuNfTWm3V8kCtw8tPIjN6gKfod98BkiY4RgiLSGs+1En9lOao"
-    },
-    {
-     "Events": [
+      },
       {
        "CloudTrailEvent": "{\"requestParameters\": {\"code\": {}, \"description\": \"\", \"environment\": {}, \"functionName\": \"arv-no-alarm\", \"handler\": \"ok.handler\", \"memorySize\": 128, \"packageType\": \"Zip\", \"publish\": false, \"role\": \"arn:aws:iam::111122223333:role/arv-fixture-fn\", \"runtime\": \"python3.13\", \"tags\": {\"review-fixture\": \"account-review\"}, \"timeout\": 10, \"tracingConfig\": {\"mode\": \"PassThrough\"}}}",
        "EventId": "915a256f-6902-4e99-8093-00a1d1b8a3fb",
@@ -1565,14 +1905,14 @@
     }
    ],
    "params": {
-    "EndTime": "2026-12-04T12:50:00Z",
+    "EndTime": "2026-12-05T08:13:00Z",
     "LookupAttributes": [
      {
       "AttributeKey": "EventName",
       "AttributeValue": "CreateFunction20150331"
      }
     ],
-    "StartTime": "2026-09-06T00:00:00Z"
+    "StartTime": "2026-09-07T00:00:00Z"
    },
    "service": "cloudtrail",
    "status": "ok"
@@ -1582,6 +1922,92 @@
    "pages": [
     {
      "Events": [
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"name\": \"arv-lb-empty\", \"securityGroups\": [\"sg-07a5de910ed1bd2b3\"], \"subnets\": [\"subnet-f19a9eda\", \"subnet-b471aefe\", \"subnet-6614983b\", \"subnet-0a9d2072\"], \"tags\": [{\"key\": \"review-fixture\", \"value\": \"account-review\"}], \"type\": \"application\"}}",
+       "EventId": "e0c6c226-4267-4c6f-a5a3-9794d67c3ccc",
+       "EventName": "CreateLoadBalancer",
+       "EventSource": "elasticloadbalancing.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:39+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/arv-lb-empty/62b849c4e04b9dae",
+         "ResourceType": "AWS::ElasticLoadBalancingV2::LoadBalancer"
+        },
+        {
+         "ResourceName": "arv-lb-empty",
+         "ResourceType": "AWS::ElasticLoadBalancingV2::LoadBalancer"
+        },
+        {
+         "ResourceName": "vpc-06e1c17e",
+         "ResourceType": "AWS::EC2::VPC"
+        },
+        {
+         "ResourceName": "sg-07a5de910ed1bd2b3",
+         "ResourceType": "AWS::EC2::SecurityGroup"
+        },
+        {
+         "ResourceName": "subnet-0a9d2072",
+         "ResourceType": "AWS::EC2::Subnet"
+        },
+        {
+         "ResourceName": "subnet-f19a9eda",
+         "ResourceType": "AWS::EC2::Subnet"
+        },
+        {
+         "ResourceName": "subnet-b471aefe",
+         "ResourceType": "AWS::EC2::Subnet"
+        },
+        {
+         "ResourceName": "subnet-6614983b",
+         "ResourceType": "AWS::EC2::Subnet"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"name\": \"arv-lb-idle\", \"securityGroups\": [\"sg-07a5de910ed1bd2b3\"], \"subnets\": [\"subnet-f19a9eda\", \"subnet-b471aefe\", \"subnet-6614983b\", \"subnet-0a9d2072\"], \"tags\": [{\"key\": \"review-fixture\", \"value\": \"account-review\"}], \"type\": \"application\"}}",
+       "EventId": "9ee551ad-bd23-4f4d-9281-f1e983c646ac",
+       "EventName": "CreateLoadBalancer",
+       "EventSource": "elasticloadbalancing.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:38+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/arv-lb-idle/47428559e1488f72",
+         "ResourceType": "AWS::ElasticLoadBalancingV2::LoadBalancer"
+        },
+        {
+         "ResourceName": "arv-lb-idle",
+         "ResourceType": "AWS::ElasticLoadBalancingV2::LoadBalancer"
+        },
+        {
+         "ResourceName": "vpc-06e1c17e",
+         "ResourceType": "AWS::EC2::VPC"
+        },
+        {
+         "ResourceName": "sg-07a5de910ed1bd2b3",
+         "ResourceType": "AWS::EC2::SecurityGroup"
+        },
+        {
+         "ResourceName": "subnet-0a9d2072",
+         "ResourceType": "AWS::EC2::Subnet"
+        },
+        {
+         "ResourceName": "subnet-f19a9eda",
+         "ResourceType": "AWS::EC2::Subnet"
+        },
+        {
+         "ResourceName": "subnet-b471aefe",
+         "ResourceType": "AWS::EC2::Subnet"
+        },
+        {
+         "ResourceName": "subnet-6614983b",
+         "ResourceType": "AWS::EC2::Subnet"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
       {
        "CloudTrailEvent": "{\"requestParameters\": {\"name\": \"arv-lb-empty\", \"securityGroups\": [\"sg-0568ac18db26bc91d\"], \"subnets\": [\"subnet-f19a9eda\", \"subnet-b471aefe\", \"subnet-6614983b\", \"subnet-0a9d2072\"], \"tags\": [{\"key\": \"review-fixture\", \"value\": \"account-review\"}], \"type\": \"application\"}}",
        "EventId": "04ec10f5-06d7-4c97-9316-5f805857b5fe",
@@ -1844,14 +2270,14 @@
     }
    ],
    "params": {
-    "EndTime": "2026-12-04T12:50:00Z",
+    "EndTime": "2026-12-05T08:13:00Z",
     "LookupAttributes": [
      {
       "AttributeKey": "EventName",
       "AttributeValue": "CreateLoadBalancer"
      }
     ],
-    "StartTime": "2026-09-06T00:00:00Z"
+    "StartTime": "2026-09-07T00:00:00Z"
    },
    "service": "cloudtrail",
    "status": "ok"
@@ -1861,6 +2287,216 @@
    "pages": [
     {
      "Events": [
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"logGroupName\": \"/aws/lambda/arv-duration-only\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "2e8e0a81-6130-4730-b3cf-319fa81ad7b6",
+       "EventName": "CreateLogGroup",
+       "EventSource": "logs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:34+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "/aws/lambda/arv-duration-only",
+         "ResourceType": "AWS::Logs::LogGroup"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"logGroupName\": \"/aws/lambda/arv-worker\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "4ac402e4-7586-4623-b730-6e2803d621d7",
+       "EventName": "CreateLogGroup",
+       "EventSource": "logs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:34+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "/aws/lambda/arv-worker",
+         "ResourceType": "AWS::Logs::LogGroup"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"logGroupName\": \"/aws/lambda/arv-alarm-no-action\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "dc06575a-87f6-4a2e-b28b-c44c3a298d77",
+       "EventName": "CreateLogGroup",
+       "EventSource": "logs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:34+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "/aws/lambda/arv-alarm-no-action",
+         "ResourceType": "AWS::Logs::LogGroup"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"logGroupName\": \"/aws/lambda/arv-provisioned\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "e98efcd6-9092-43d7-bc10-781a85bea472",
+       "EventName": "CreateLogGroup",
+       "EventSource": "logs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:34+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "/aws/lambda/arv-provisioned",
+         "ResourceType": "AWS::Logs::LogGroup"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"logGroupName\": \"/aws/lambda/arv-no-alarm\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "41e15fcd-57b5-46d3-bc7c-eaf5923b83d5",
+       "EventName": "CreateLogGroup",
+       "EventSource": "logs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:33+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "/aws/lambda/arv-no-alarm",
+         "ResourceType": "AWS::Logs::LogGroup"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"logGroupName\": \"/aws/lambda/arv-failing\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "a7203bc6-5c89-47f7-bcb0-242e67234b97",
+       "EventName": "CreateLogGroup",
+       "EventSource": "logs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:33+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "/aws/lambda/arv-failing",
+         "ResourceType": "AWS::Logs::LogGroup"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"logGroupName\": \"/aws/lambda/arv-dead-topic\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "093b8ac0-5c32-4d1d-afe2-94809993c183",
+       "EventName": "CreateLogGroup",
+       "EventSource": "logs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:32+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "/aws/lambda/arv-dead-topic",
+         "ResourceType": "AWS::Logs::LogGroup"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"logGroupName\": \"/aws/lambda/arv-old-runtime\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "1532422f-9063-4f68-b7c4-bac8586ca673",
+       "EventName": "CreateLogGroup",
+       "EventSource": "logs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:32+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "/aws/lambda/arv-old-runtime",
+         "ResourceType": "AWS::Logs::LogGroup"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"logGroupName\": \"/aws/lambda/arv-orphan\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "43936b97-1d0e-4d49-a07b-b8c40aecce9a",
+       "EventName": "CreateLogGroup",
+       "EventSource": "logs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:32+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "/aws/lambda/arv-orphan",
+         "ResourceType": "AWS::Logs::LogGroup"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"logGroupName\": \"/aws/lambda/arv-good\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "326dab63-2ee3-4c0f-8690-81920b0e4957",
+       "EventName": "CreateLogGroup",
+       "EventSource": "logs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:31+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "/aws/lambda/arv-good",
+         "ResourceType": "AWS::Logs::LogGroup"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"logGroupName\": \"/aws/lambda/arv-cron\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "49686297-8778-44c1-85e8-820f0403e2de",
+       "EventName": "CreateLogGroup",
+       "EventSource": "logs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:31+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "/aws/lambda/arv-cron",
+         "ResourceType": "AWS::Logs::LogGroup"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"logGroupName\": \"/ecs/arv-good-svc\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "b2615fd2-9078-4e1d-bfc0-456420e73e2b",
+       "EventName": "CreateLogGroup",
+       "EventSource": "logs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:18+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "/ecs/arv-good-svc",
+         "ResourceType": "AWS::Logs::LogGroup"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"logGroupName\": \"/aws/lambda/arv-desk-api\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "f3a92dfe-727d-47b0-8a92-2352679224e2",
+       "EventName": "CreateLogGroup",
+       "EventSource": "logs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:06+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "/aws/lambda/arv-desk-api",
+         "ResourceType": "AWS::Logs::LogGroup"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"logGroupName\": \"/aws/events/arv-pager\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "775caa14-ce1c-469e-90a3-a51a6c907145",
+       "EventName": "CreateLogGroup",
+       "EventSource": "logs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:05+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "/aws/events/arv-pager",
+         "ResourceType": "AWS::Logs::LogGroup"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
       {
        "CloudTrailEvent": "{\"requestParameters\": {\"logGroupName\": \"/aws/lambda/arv-good\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
        "EventId": "4acc30c6-11df-4930-af31-3889ee55048a",
@@ -2400,7 +3036,12 @@
         }
        ],
        "Username": "sandbox-admin"
-      },
+      }
+     ],
+     "NextToken": "yprYrvrqc2EkJl9EFM/QEAvC1SwcNwv+BCuFCTDaCECr7CGXWE6q5PIXj7uAGY4uvRgh5lT5347ar2qMgedEtw=="
+    },
+    {
+     "Events": [
       {
        "CloudTrailEvent": "{\"requestParameters\": {\"logGroupName\": \"/aws/lambda/arv-no-alarm\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
        "EventId": "64defeca-c5d2-498b-ae11-fc9cada63c0d",
@@ -2610,12 +3251,7 @@
         }
        ],
        "Username": "arv-no-retention"
-      }
-     ],
-     "NextToken": "gUYR44w/OoidUgt/KuExywat8CBoEO/4Orq2qaxPiW7wc5QbUJQUg5B6uCo8OmuS"
-    },
-    {
-     "Events": [
+      },
       {
        "CloudTrailEvent": "{\"requestParameters\": {\"logGroupName\": \"/aws/ecs/containerinsights/arv-good/performance\"}}",
        "EventId": "3fef2b75-5e1a-4ff6-8791-7445794fbdd3",
@@ -2770,14 +3406,14 @@
     }
    ],
    "params": {
-    "EndTime": "2026-12-04T12:50:00Z",
+    "EndTime": "2026-12-05T08:13:00Z",
     "LookupAttributes": [
      {
       "AttributeKey": "EventName",
       "AttributeValue": "CreateLogGroup"
      }
     ],
-    "StartTime": "2026-09-06T00:00:00Z"
+    "StartTime": "2026-09-07T00:00:00Z"
    },
    "service": "cloudtrail",
    "status": "ok"
@@ -2787,6 +3423,171 @@
    "pages": [
     {
      "Events": [
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"attributes\": {\"DelaySeconds\": \"0\", \"MaximumMessageSize\": \"262144\", \"MessageRetentionPeriod\": \"345600\", \"ReceiveMessageWaitTimeSeconds\": \"0\", \"RedrivePolicy\": \"{\\\"deadLetterTargetArn\\\":\\\"arn:aws:sqs:us-west-2:111122223333:arv-good-dlq\\\",\\\"maxReceiveCount\\\":3}\", \"VisibilityTimeout\": \"30\"}, \"queueName\": \"arv-good-queue\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "13ce68c7-5639-437f-a9af-cf1042696971",
+       "EventName": "CreateQueue",
+       "EventSource": "sqs.amazonaws.com",
+       "EventTime": "2026-12-05 13:32:40+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "https://sqs.us-west-2.amazonaws.com/111122223333/arv-good-queue",
+         "ResourceType": "AWS::SQS::Queue"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"attributes\": {\"DelaySeconds\": \"0\", \"MaximumMessageSize\": \"262144\", \"MessageRetentionPeriod\": \"345600\", \"ReceiveMessageWaitTimeSeconds\": \"0\", \"RedrivePolicy\": \"{\\\"deadLetterTargetArn\\\":\\\"arn:aws:sqs:us-west-2:111122223333:arv-orders-dlq\\\",\\\"maxReceiveCount\\\":1}\", \"VisibilityTimeout\": \"30\"}, \"queueName\": \"arv-orders\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "4d70b9aa-7562-48da-9012-21835f4988b3",
+       "EventName": "CreateQueue",
+       "EventSource": "sqs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:45+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "https://sqs.us-west-2.amazonaws.com/111122223333/arv-orders",
+         "ResourceType": "AWS::SQS::Queue"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"attributes\": {\"DelaySeconds\": \"0\", \"MaximumMessageSize\": \"262144\", \"MessageRetentionPeriod\": \"345600\", \"ReceiveMessageWaitTimeSeconds\": \"0\", \"RedrivePolicy\": \"{\\\"deadLetterTargetArn\\\":\\\"arn:aws:sqs:us-west-2:111122223333:arv-desk-jobs-dlq\\\",\\\"maxReceiveCount\\\":3}\", \"VisibilityTimeout\": \"30\"}, \"queueName\": \"arv-desk-jobs\", \"tags\": {\"Project\": \"arv-desk\", \"review-fixture\": \"account-review\"}}}",
+       "EventId": "584bb4ab-0a63-49ad-9323-cd23905763d9",
+       "EventName": "CreateQueue",
+       "EventSource": "sqs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:44+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "https://sqs.us-west-2.amazonaws.com/111122223333/arv-desk-jobs",
+         "ResourceType": "AWS::SQS::Queue"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"attributes\": {\"DelaySeconds\": \"0\", \"MaximumMessageSize\": \"262144\", \"MessageRetentionPeriod\": \"345600\", \"ReceiveMessageWaitTimeSeconds\": \"0\", \"VisibilityTimeout\": \"30\"}, \"queueName\": \"arv-no-dlq\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "93473385-9ff9-48f8-a3b9-9cb15089320f",
+       "EventName": "CreateQueue",
+       "EventSource": "sqs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:23+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "https://sqs.us-west-2.amazonaws.com/111122223333/arv-no-dlq",
+         "ResourceType": "AWS::SQS::Queue"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"attributes\": {\"DelaySeconds\": \"0\", \"MaximumMessageSize\": \"262144\", \"MessageRetentionPeriod\": \"345600\", \"ReceiveMessageWaitTimeSeconds\": \"0\", \"VisibilityTimeout\": \"30\"}, \"queueName\": \"arv-good-dlq\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "bcd2ea16-aa21-477e-a912-3c768b9ec5a1",
+       "EventName": "CreateQueue",
+       "EventSource": "sqs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:23+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "https://sqs.us-west-2.amazonaws.com/111122223333/arv-good-dlq",
+         "ResourceType": "AWS::SQS::Queue"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"attributes\": {\"DelaySeconds\": \"0\", \"MaximumMessageSize\": \"262144\", \"MessageRetentionPeriod\": \"345600\", \"ReceiveMessageWaitTimeSeconds\": \"0\", \"VisibilityTimeout\": \"30\"}, \"queueName\": \"arv-idle-queue\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "c1c5b821-8e75-4279-9b28-cdc5ae902717",
+       "EventName": "CreateQueue",
+       "EventSource": "sqs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:19+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "https://sqs.us-west-2.amazonaws.com/111122223333/arv-idle-queue",
+         "ResourceType": "AWS::SQS::Queue"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"attributes\": {}, \"queueName\": \"arv-stack-queue\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "98547a03-a6c1-4aa3-8755-e08bdcbd149b",
+       "EventName": "CreateQueue",
+       "EventSource": "sqs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:10+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "https://sqs.us-west-2.amazonaws.com/111122223333/arv-stack-queue",
+         "ResourceType": "AWS::SQS::Queue"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"attributes\": {}, \"queueName\": \"arv-desk-stack-queue\", \"tags\": {\"Project\": \"arv-desk\", \"review-fixture\": \"account-review\"}}}",
+       "EventId": "41b3074e-ccd1-4919-9ca5-4a82c50e6644",
+       "EventName": "CreateQueue",
+       "EventSource": "sqs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:08+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "https://sqs.us-west-2.amazonaws.com/111122223333/arv-desk-stack-queue",
+         "ResourceType": "AWS::SQS::Queue"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"attributes\": {\"DelaySeconds\": \"0\", \"MaximumMessageSize\": \"262144\", \"MessageRetentionPeriod\": \"345600\", \"ReceiveMessageWaitTimeSeconds\": \"0\", \"VisibilityTimeout\": \"30\"}, \"queueName\": \"arv-orders-dlq\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "9949f220-0245-43e1-88f9-a303d888c014",
+       "EventName": "CreateQueue",
+       "EventSource": "sqs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:08+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "https://sqs.us-west-2.amazonaws.com/111122223333/arv-orders-dlq",
+         "ResourceType": "AWS::SQS::Queue"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"attributes\": {\"DelaySeconds\": \"0\", \"MaximumMessageSize\": \"262144\", \"MessageRetentionPeriod\": \"345600\", \"ReceiveMessageWaitTimeSeconds\": \"0\", \"VisibilityTimeout\": \"30\"}, \"queueName\": \"arv-desk-legacy\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "48ce1a11-0ce5-4b07-8bfb-524d2eae2e16",
+       "EventName": "CreateQueue",
+       "EventSource": "sqs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:06+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "https://sqs.us-west-2.amazonaws.com/111122223333/arv-desk-legacy",
+         "ResourceType": "AWS::SQS::Queue"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"attributes\": {\"DelaySeconds\": \"0\", \"MaximumMessageSize\": \"262144\", \"MessageRetentionPeriod\": \"345600\", \"ReceiveMessageWaitTimeSeconds\": \"0\", \"VisibilityTimeout\": \"30\"}, \"queueName\": \"arv-desk-jobs-dlq\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
+       "EventId": "0c931b39-a65b-4fad-a48e-95209ab70653",
+       "EventName": "CreateQueue",
+       "EventSource": "sqs.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:05+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "https://sqs.us-west-2.amazonaws.com/111122223333/arv-desk-jobs-dlq",
+         "ResourceType": "AWS::SQS::Queue"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
       {
        "CloudTrailEvent": "{\"requestParameters\": {\"attributes\": {\"DelaySeconds\": \"0\", \"MaximumMessageSize\": \"262144\", \"MessageRetentionPeriod\": \"345600\", \"ReceiveMessageWaitTimeSeconds\": \"0\", \"RedrivePolicy\": \"{\\\"deadLetterTargetArn\\\":\\\"arn:aws:sqs:us-west-2:111122223333:arv-good-dlq\\\",\\\"maxReceiveCount\\\":3}\", \"VisibilityTimeout\": \"30\"}, \"queueName\": \"arv-good-queue\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
        "EventId": "d4cf6f27-7814-4c16-af0a-a8a4c0453a8b",
@@ -3371,7 +4172,12 @@
         }
        ],
        "Username": "sandbox-admin"
-      },
+      }
+     ],
+     "NextToken": "Jzp2PZQCTjRFpYic+5o0QkZn20bJhZT/VVDcbMRAH/cMT3Wx5YjegVu/E+Qb9K2L"
+    },
+    {
+     "Events": [
       {
        "CloudTrailEvent": "{\"requestParameters\": {\"attributes\": {}, \"queueName\": \"arv-stack-queue\", \"tags\": {\"review-fixture\": \"account-review\"}}}",
        "EventId": "e1a444a9-7c24-44c3-ad41-e562b250c944",
@@ -3451,14 +4257,14 @@
     }
    ],
    "params": {
-    "EndTime": "2026-12-04T12:50:00Z",
+    "EndTime": "2026-12-05T08:13:00Z",
     "LookupAttributes": [
      {
       "AttributeKey": "EventName",
       "AttributeValue": "CreateQueue"
      }
     ],
-    "StartTime": "2026-09-06T00:00:00Z"
+    "StartTime": "2026-09-07T00:00:00Z"
    },
    "service": "cloudtrail",
    "status": "ok"
@@ -3468,6 +4274,67 @@
    "pages": [
     {
      "Events": [
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"createRestApiInput\": {\"disableExecuteApiEndpoint\": false, \"endpointConfiguration\": {\"types\": [\"REGIONAL\"]}, \"name\": \"arv-rest-api\", \"tags\": {\"review-fixture\": \"account-review\"}}, \"template\": false}}",
+       "EventId": "d447e8a7-4b00-4e14-85db-00b9431d4b90",
+       "EventName": "CreateRestApi",
+       "EventSource": "apigateway.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:08+05:30",
+       "ReadOnly": "false",
+       "Resources": [],
+       "Username": "sandbox-admin"
+      }
+     ]
+    }
+   ],
+   "params": {
+    "EndTime": "2026-12-05T08:13:00Z",
+    "LookupAttributes": [
+     {
+      "AttributeKey": "EventName",
+      "AttributeValue": "CreateRestApi"
+     }
+    ],
+    "StartTime": "2026-09-07T00:00:00Z"
+   },
+   "service": "cloudtrail",
+   "status": "ok"
+  },
+  {
+   "operation": "lookup_events",
+   "pages": [
+    {
+     "Events": [
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"capacityProviderStrategy\": [], \"clientToken\": \"terraform-Bi3q4XojFdqv8P1rpXNVcj0Fo3\", \"cluster\": \"arn:aws:ecs:us-west-2:111122223333:cluster/arv-plain\", \"deploymentConfiguration\": {\"maximumPercent\": 200, \"minimumHealthyPercent\": 100}, \"desiredCount\": 1, \"dryrun\": false, \"enableECSManagedTags\": false, \"enableExecuteCommand\": false, \"launchType\": \"FARGATE\", \"networkConfiguration\": {\"awsvpcConfiguration\": {\"assignPublicIp\": \"ENABLED\", \"securityGroups\": [], \"subnets\": [\"subnet-f19a9eda\", \"subnet-b471aefe\", \"subnet-6614983b\", \"subnet-0a9d2072\"]}}, \"schedulingStrategy\": \"REPLICA\", \"serviceName\": \"arv-plain-svc\", \"tags\": [{\"key\": \"review-fixture\", \"value\": \"account-review\"}], \"taskDefinition\": \"arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep:6\", \"vpcLatticeConfigurations\": []}}",
+       "EventId": "238008ed-1f75-4f39-9b57-0a1968c30bfa",
+       "EventName": "CreateService",
+       "EventSource": "ecs.amazonaws.com",
+       "EventTime": "2026-12-05 13:32:38+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-plain-svc",
+         "ResourceType": "AWS::ECS::Service"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"capacityProviderStrategy\": [], \"clientToken\": \"terraform-Ay0iCxvBfkv2hk6Mes7mBJ9mC3\", \"cluster\": \"arn:aws:ecs:us-west-2:111122223333:cluster/arv-good\", \"deploymentConfiguration\": {\"maximumPercent\": 200, \"minimumHealthyPercent\": 100}, \"desiredCount\": 1, \"dryrun\": false, \"enableECSManagedTags\": false, \"enableExecuteCommand\": false, \"launchType\": \"FARGATE\", \"networkConfiguration\": {\"awsvpcConfiguration\": {\"assignPublicIp\": \"ENABLED\", \"securityGroups\": [], \"subnets\": [\"subnet-f19a9eda\", \"subnet-b471aefe\", \"subnet-6614983b\", \"subnet-0a9d2072\"]}}, \"schedulingStrategy\": \"REPLICA\", \"serviceName\": \"arv-good-svc\", \"tags\": [{\"key\": \"review-fixture\", \"value\": \"account-review\"}], \"taskDefinition\": \"arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep-logged:5\", \"vpcLatticeConfigurations\": []}}",
+       "EventId": "ccafe5e9-006a-43df-8250-afafebec0239",
+       "EventName": "CreateService",
+       "EventSource": "ecs.amazonaws.com",
+       "EventTime": "2026-12-05 13:32:38+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arv-good-svc",
+         "ResourceType": "AWS::ECS::Service"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
       {
        "CloudTrailEvent": "{\"requestParameters\": {\"capacityProviderStrategy\": [], \"clientToken\": \"terraform-alefDeHLA3cLfwMq3kg93I5EJe\", \"cluster\": \"arn:aws:ecs:us-west-2:111122223333:cluster/arv-good\", \"deploymentConfiguration\": {\"maximumPercent\": 200, \"minimumHealthyPercent\": 100}, \"desiredCount\": 1, \"dryrun\": false, \"enableECSManagedTags\": false, \"enableExecuteCommand\": false, \"launchType\": \"FARGATE\", \"networkConfiguration\": {\"awsvpcConfiguration\": {\"assignPublicIp\": \"ENABLED\", \"securityGroups\": [], \"subnets\": [\"subnet-f19a9eda\", \"subnet-b471aefe\", \"subnet-6614983b\", \"subnet-0a9d2072\"]}}, \"schedulingStrategy\": \"REPLICA\", \"serviceName\": \"arv-good-svc\", \"tags\": [{\"key\": \"review-fixture\", \"value\": \"account-review\"}], \"taskDefinition\": \"arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep-logged:4\", \"vpcLatticeConfigurations\": []}}",
        "EventId": "56aaa603-9a74-4e22-879e-1214a164078c",
@@ -3622,14 +4489,14 @@
     }
    ],
    "params": {
-    "EndTime": "2026-12-04T12:50:00Z",
+    "EndTime": "2026-12-05T08:13:00Z",
     "LookupAttributes": [
      {
       "AttributeKey": "EventName",
       "AttributeValue": "CreateService"
      }
     ],
-    "StartTime": "2026-09-06T00:00:00Z"
+    "StartTime": "2026-09-07T00:00:00Z"
    },
    "service": "cloudtrail",
    "status": "ok"
@@ -3639,6 +4506,77 @@
    "pages": [
     {
      "Events": [
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"definition\": \"HIDDEN_DUE_TO_SECURITY_REASONS\", \"name\": \"arv-flow-failing\", \"publish\": false, \"roleArn\": \"arn:aws:iam::111122223333:role/arv-fixture-states\", \"tags\": [{\"key\": \"review-fixture\", \"value\": \"account-review\"}], \"type\": \"STANDARD\"}}",
+       "EventId": "9680b6e8-bc75-4c8e-8d01-c45dfb134717",
+       "EventName": "CreateStateMachine",
+       "EventSource": "states.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:43+05:30",
+       "ReadOnly": "false",
+       "Resources": [],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"definition\": \"HIDDEN_DUE_TO_SECURITY_REASONS\", \"name\": \"arv-flow-good\", \"publish\": false, \"roleArn\": \"arn:aws:iam::111122223333:role/arv-fixture-states\", \"tags\": [{\"key\": \"review-fixture\", \"value\": \"account-review\"}], \"type\": \"STANDARD\"}}",
+       "EventId": "ca707e31-69ac-4c7f-8fce-bb47c2dd3bd6",
+       "EventName": "CreateStateMachine",
+       "EventSource": "states.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:43+05:30",
+       "ReadOnly": "false",
+       "Resources": [],
+       "Username": "sandbox-admin"
+      }
+     ]
+    }
+   ],
+   "params": {
+    "EndTime": "2026-12-05T08:13:00Z",
+    "LookupAttributes": [
+     {
+      "AttributeKey": "EventName",
+      "AttributeValue": "CreateStateMachine"
+     }
+    ],
+    "StartTime": "2026-09-07T00:00:00Z"
+   },
+   "service": "cloudtrail",
+   "status": "ok"
+  },
+  {
+   "operation": "lookup_events",
+   "pages": [
+    {
+     "Events": [
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"name\": \"arv-nobody\", \"tags\": [{\"key\": \"review-fixture\", \"value\": \"account-review\"}]}}",
+       "EventId": "4bbe7458-c80b-4b5d-9927-dcffeb8959e6",
+       "EventName": "CreateTopic",
+       "EventSource": "sns.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:09+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arn:aws:sns:us-west-2:111122223333:arv-nobody",
+         "ResourceType": "AWS::SNS::Topic"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"name\": \"arv-alerts\", \"tags\": [{\"key\": \"review-fixture\", \"value\": \"account-review\"}]}}",
+       "EventId": "84533b5e-7cfe-4929-aa70-32d5331ae1b8",
+       "EventName": "CreateTopic",
+       "EventSource": "sns.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:05+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "arn:aws:sns:us-west-2:111122223333:arv-alerts",
+         "ResourceType": "AWS::SNS::Topic"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
       {
        "CloudTrailEvent": "{\"requestParameters\": {\"name\": \"arv-alerts\", \"tags\": [{\"key\": \"review-fixture\", \"value\": \"account-review\"}]}}",
        "EventId": "8210e46c-abb7-42e3-a64a-d7630451adbc",
@@ -3808,14 +4746,14 @@
     }
    ],
    "params": {
-    "EndTime": "2026-12-04T12:50:00Z",
+    "EndTime": "2026-12-05T08:13:00Z",
     "LookupAttributes": [
      {
       "AttributeKey": "EventName",
       "AttributeValue": "CreateTopic"
      }
     ],
-    "StartTime": "2026-09-06T00:00:00Z"
+    "StartTime": "2026-09-07T00:00:00Z"
    },
    "service": "cloudtrail",
    "status": "ok"
@@ -3825,6 +4763,21 @@
    "pages": [
     {
      "Events": [
+      {
+       "CloudTrailEvent": "{\"requestParameters\": {\"clientToken\": \"terraform-rgupQAdVLASVpGl3ZW5tLhQvbm\", \"size\": \"1\", \"tagSpecificationSet\": {\"items\": [{\"resourceType\": \"volume\", \"tags\": [{\"key\": \"review-fixture\", \"value\": \"account-review\"}, {\"key\": \"Name\", \"value\": \"arv-idle-volume\"}]}]}, \"volumeType\": \"gp3\", \"zone\": \"us-west-2a\"}}",
+       "EventId": "a5c3f4a0-ddd2-473a-a44c-57ca33864b36",
+       "EventName": "CreateVolume",
+       "EventSource": "ec2.amazonaws.com",
+       "EventTime": "2026-12-05 13:31:19+05:30",
+       "ReadOnly": "false",
+       "Resources": [
+        {
+         "ResourceName": "vol-0cee29f49aaca3315",
+         "ResourceType": "AWS::EC2::Volume"
+        }
+       ],
+       "Username": "sandbox-admin"
+      },
       {
        "CloudTrailEvent": "{\"requestParameters\": {\"clientToken\": \"terraform-fePHBAzIkdfGI8Np3ucdrj9EWR\", \"size\": \"1\", \"tagSpecificationSet\": {\"items\": [{\"resourceType\": \"volume\", \"tags\": [{\"key\": \"review-fixture\", \"value\": \"account-review\"}, {\"key\": \"Name\", \"value\": \"arv-idle-volume\"}]}]}, \"volumeType\": \"gp3\", \"zone\": \"us-west-2a\"}}",
        "EventId": "56ac9acf-07a4-4978-84c6-dbcb51c59236",
@@ -3874,14 +4827,14 @@
     }
    ],
    "params": {
-    "EndTime": "2026-12-04T12:50:00Z",
+    "EndTime": "2026-12-05T08:13:00Z",
     "LookupAttributes": [
      {
       "AttributeKey": "EventName",
       "AttributeValue": "CreateVolume"
      }
     ],
-    "StartTime": "2026-09-06T00:00:00Z"
+    "StartTime": "2026-09-07T00:00:00Z"
    },
    "service": "cloudtrail",
    "status": "ok"
@@ -3894,14 +4847,14 @@
     }
    ],
    "params": {
-    "EndTime": "2026-12-04T12:50:00Z",
+    "EndTime": "2026-12-05T08:13:00Z",
     "LookupAttributes": [
      {
       "AttributeKey": "EventName",
       "AttributeValue": "RunInstances"
      }
     ],
-    "StartTime": "2026-09-06T00:00:00Z"
+    "StartTime": "2026-09-07T00:00:00Z"
    },
    "service": "cloudtrail",
    "status": "ok"
@@ -3910,14 +4863,32 @@
    "operation": "describe_alarms",
    "pages": [
     {
-     "CompositeAlarms": [],
+     "CompositeAlarms": [
+      {
+       "ActionsEnabled": true,
+       "AlarmActions": [
+        "arn:aws:sns:us-west-2:111122223333:arv-alerts"
+       ],
+       "AlarmArn": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-flow-good-composite",
+       "AlarmConfigurationUpdatedTimestamp": "2026-12-05 13:32:53.470000+05:30",
+       "AlarmName": "arv-flow-good-composite",
+       "AlarmRule": "ALARM(\"arv-flow-good-failed\")",
+       "InsufficientDataActions": [],
+       "OKActions": [],
+       "StateReason": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-flow-good-composite was created and its alarm rule evaluates to OK",
+       "StateReasonData": "{\"triggeringAlarms\":[{\"arn\":\"arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-flow-good-failed\",\"state\":{\"value\":\"INSUFFICIENT_DATA\",\"timestamp\":\"2026-12-05T08:02:40.495+0000\"}}]}",
+       "StateTransitionedTimestamp": "2026-12-05 13:32:53.470000+05:30",
+       "StateUpdatedTimestamp": "2026-12-05 13:32:53.470000+05:30",
+       "StateValue": "OK"
+      }
+     ],
      "LogAlarms": [],
      "MetricAlarms": [
       {
        "ActionsEnabled": true,
        "AlarmActions": [],
        "AlarmArn": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-alarm-no-action-errors",
-       "AlarmConfigurationUpdatedTimestamp": "2026-12-04 18:08:09.446000+05:30",
+       "AlarmConfigurationUpdatedTimestamp": "2026-12-05 13:33:22.144000+05:30",
        "AlarmName": "arv-alarm-no-action-errors",
        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
        "Dimensions": [
@@ -3933,9 +4904,39 @@
        "OKActions": [],
        "Period": 300,
        "StateReason": "Threshold Crossed: no datapoints were received for 1 period and 1 missing datapoint was treated as [NonBreaching].",
-       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-04T12:39:05.891+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-04T12:34:00.000+0000\"}]}",
-       "StateTransitionedTimestamp": "2026-12-04 18:09:05.893000+05:30",
-       "StateUpdatedTimestamp": "2026-12-04 18:09:05.893000+05:30",
+       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T08:04:08.646+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T07:59:00.000+0000\"}]}",
+       "StateTransitionedTimestamp": "2026-12-05 13:34:08.649000+05:30",
+       "StateUpdatedTimestamp": "2026-12-05 13:34:08.649000+05:30",
+       "StateValue": "OK",
+       "Statistic": "Sum",
+       "Threshold": 1.0,
+       "TreatMissingData": "notBreaching"
+      },
+      {
+       "ActionsEnabled": true,
+       "AlarmActions": [
+        "arn:aws:sns:us-west-2:111122223333:arv-alerts"
+       ],
+       "AlarmArn": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-alarm-router-failed",
+       "AlarmConfigurationUpdatedTimestamp": "2026-12-05 13:31:36.113000+05:30",
+       "AlarmName": "arv-alarm-router-failed",
+       "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+       "Dimensions": [
+        {
+         "Name": "RuleName",
+         "Value": "arv-alarm-router"
+        }
+       ],
+       "EvaluationPeriods": 1,
+       "InsufficientDataActions": [],
+       "MetricName": "FailedInvocations",
+       "Namespace": "AWS/Events",
+       "OKActions": [],
+       "Period": 300,
+       "StateReason": "Threshold Crossed: no datapoints were received for 1 period and 1 missing datapoint was treated as [NonBreaching].",
+       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T08:03:00.195+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T07:58:00.000+0000\"}]}",
+       "StateTransitionedTimestamp": "2026-12-05 13:33:00.197000+05:30",
+       "StateUpdatedTimestamp": "2026-12-05 13:33:00.197000+05:30",
        "StateValue": "OK",
        "Statistic": "Sum",
        "Threshold": 1.0,
@@ -3947,7 +4948,7 @@
         "arn:aws:sns:us-west-2:111122223333:arv-alerts"
        ],
        "AlarmArn": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-cron-errors",
-       "AlarmConfigurationUpdatedTimestamp": "2026-12-04 18:08:08.497000+05:30",
+       "AlarmConfigurationUpdatedTimestamp": "2026-12-05 13:33:22.442000+05:30",
        "AlarmName": "arv-cron-errors",
        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
        "Dimensions": [
@@ -3963,9 +4964,9 @@
        "OKActions": [],
        "Period": 300,
        "StateReason": "Threshold Crossed: no datapoints were received for 1 period and 1 missing datapoint was treated as [NonBreaching].",
-       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-04T12:38:48.174+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-04T12:33:00.000+0000\"}]}",
-       "StateTransitionedTimestamp": "2026-12-04 18:08:48.177000+05:30",
-       "StateUpdatedTimestamp": "2026-12-04 18:08:48.177000+05:30",
+       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T08:04:58.926+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T07:59:00.000+0000\"}]}",
+       "StateTransitionedTimestamp": "2026-12-05 13:34:58.929000+05:30",
+       "StateUpdatedTimestamp": "2026-12-05 13:34:58.929000+05:30",
        "StateValue": "OK",
        "Statistic": "Sum",
        "Threshold": 1.0,
@@ -3977,7 +4978,7 @@
         "arn:aws:sns:us-west-2:111122223333:arv-nobody"
        ],
        "AlarmArn": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-dead-topic-errors",
-       "AlarmConfigurationUpdatedTimestamp": "2026-12-04 18:08:08.495000+05:30",
+       "AlarmConfigurationUpdatedTimestamp": "2026-12-05 13:33:22.148000+05:30",
        "AlarmName": "arv-dead-topic-errors",
        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
        "Dimensions": [
@@ -3993,9 +4994,9 @@
        "OKActions": [],
        "Period": 300,
        "StateReason": "Threshold Crossed: no datapoints were received for 1 period and 1 missing datapoint was treated as [NonBreaching].",
-       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-04T12:39:23.494+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-04T12:34:00.000+0000\"}]}",
-       "StateTransitionedTimestamp": "2026-12-04 18:09:23.499000+05:30",
-       "StateUpdatedTimestamp": "2026-12-04 18:09:23.499000+05:30",
+       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T08:04:12.559+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T07:59:00.000+0000\"}]}",
+       "StateTransitionedTimestamp": "2026-12-05 13:34:12.561000+05:30",
+       "StateUpdatedTimestamp": "2026-12-05 13:34:12.561000+05:30",
        "StateValue": "OK",
        "Statistic": "Sum",
        "Threshold": 1.0,
@@ -4007,7 +5008,7 @@
         "arn:aws:sns:us-west-2:111122223333:arv-alerts"
        ],
        "AlarmArn": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-duration-only-duration",
-       "AlarmConfigurationUpdatedTimestamp": "2026-12-04 18:08:09.449000+05:30",
+       "AlarmConfigurationUpdatedTimestamp": "2026-12-05 13:33:23.162000+05:30",
        "AlarmName": "arv-duration-only-duration",
        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
        "Dimensions": [
@@ -4022,10 +5023,10 @@
        "Namespace": "AWS/Lambda",
        "OKActions": [],
        "Period": 300,
-       "StateReason": "Threshold Crossed: 1 datapoint [1.89 (04/12/26 12:37:00)] was greater than or equal to the threshold (1.0).",
-       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-04T12:42:48.198+0000\",\"startDate\":\"2026-12-04T12:37:00.000+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[1.89],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-04T12:37:00.000+0000\",\"sampleCount\":1.0,\"value\":1.89}]}",
-       "StateTransitionedTimestamp": "2026-12-04 18:12:48.200000+05:30",
-       "StateUpdatedTimestamp": "2026-12-04 18:12:48.200000+05:30",
+       "StateReason": "Threshold Crossed: 1 datapoint [2.2 (05/12/26 08:02:00)] was greater than or equal to the threshold (1.0).",
+       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T08:07:30.367+0000\",\"startDate\":\"2026-12-05T08:02:00.000+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[2.2],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T08:02:00.000+0000\",\"sampleCount\":1.0,\"value\":2.2}]}",
+       "StateTransitionedTimestamp": "2026-12-05 13:37:30.369000+05:30",
+       "StateUpdatedTimestamp": "2026-12-05 13:37:30.369000+05:30",
        "StateValue": "ALARM",
        "Statistic": "Sum",
        "Threshold": 1.0,
@@ -4037,7 +5038,7 @@
         "arn:aws:sns:us-west-2:111122223333:arv-alerts"
        ],
        "AlarmArn": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-events-good-failed",
-       "AlarmConfigurationUpdatedTimestamp": "2026-12-04 18:06:31.092000+05:30",
+       "AlarmConfigurationUpdatedTimestamp": "2026-12-05 13:31:40.738000+05:30",
        "AlarmName": "arv-events-good-failed",
        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
        "Dimensions": [
@@ -4053,9 +5054,37 @@
        "OKActions": [],
        "Period": 300,
        "StateReason": "Threshold Crossed: no datapoints were received for 1 period and 1 missing datapoint was treated as [NonBreaching].",
-       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-04T12:37:32.867+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-04T12:32:00.000+0000\"}]}",
-       "StateTransitionedTimestamp": "2026-12-04 18:07:32.868000+05:30",
-       "StateUpdatedTimestamp": "2026-12-04 18:07:32.868000+05:30",
+       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T08:02:51.587+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T07:57:00.000+0000\"}]}",
+       "StateTransitionedTimestamp": "2026-12-05 13:32:51.589000+05:30",
+       "StateUpdatedTimestamp": "2026-12-05 13:32:51.589000+05:30",
+       "StateValue": "OK",
+       "Statistic": "Sum",
+       "Threshold": 1.0,
+       "TreatMissingData": "notBreaching"
+      },
+      {
+       "ActionsEnabled": true,
+       "AlarmActions": [],
+       "AlarmArn": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-flow-good-failed",
+       "AlarmConfigurationUpdatedTimestamp": "2026-12-05 13:32:40.495000+05:30",
+       "AlarmName": "arv-flow-good-failed",
+       "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+       "Dimensions": [
+        {
+         "Name": "StateMachineArn",
+         "Value": "arn:aws:states:us-west-2:111122223333:stateMachine:arv-flow-good"
+        }
+       ],
+       "EvaluationPeriods": 1,
+       "InsufficientDataActions": [],
+       "MetricName": "ExecutionsFailed",
+       "Namespace": "AWS/States",
+       "OKActions": [],
+       "Period": 300,
+       "StateReason": "Threshold Crossed: no datapoints were received for 1 period and 1 missing datapoint was treated as [NonBreaching].",
+       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T08:04:26.533+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T07:59:00.000+0000\"}]}",
+       "StateTransitionedTimestamp": "2026-12-05 13:34:26.535000+05:30",
+       "StateUpdatedTimestamp": "2026-12-05 13:34:26.535000+05:30",
        "StateValue": "OK",
        "Statistic": "Sum",
        "Threshold": 1.0,
@@ -4067,7 +5096,7 @@
         "arn:aws:sns:us-west-2:111122223333:arv-alerts"
        ],
        "AlarmArn": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-good-dlq-depth",
-       "AlarmConfigurationUpdatedTimestamp": "2026-12-04 18:07:31.477000+05:30",
+       "AlarmConfigurationUpdatedTimestamp": "2026-12-05 13:32:41.377000+05:30",
        "AlarmName": "arv-good-dlq-depth",
        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
        "Dimensions": [
@@ -4082,10 +5111,10 @@
        "Namespace": "AWS/SQS",
        "OKActions": [],
        "Period": 300,
-       "StateReason": "Threshold Crossed: 1 datapoint [0.0 (04/12/26 12:35:00)] was not greater than or equal to the threshold (1.0).",
-       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-04T12:41:20.584+0000\",\"startDate\":\"2026-12-04T12:35:00.000+0000\",\"statistic\":\"Maximum\",\"period\":300,\"recentDatapoints\":[0.0],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-04T12:35:00.000+0000\",\"sampleCount\":1.0,\"value\":0.0}]}",
-       "StateTransitionedTimestamp": "2026-12-04 18:11:20.586000+05:30",
-       "StateUpdatedTimestamp": "2026-12-04 18:11:20.586000+05:30",
+       "StateReason": "Threshold Crossed: 1 datapoint [0.0 (05/12/26 08:00:00)] was not greater than or equal to the threshold (1.0).",
+       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T08:06:55.178+0000\",\"startDate\":\"2026-12-05T08:00:00.000+0000\",\"statistic\":\"Maximum\",\"period\":300,\"recentDatapoints\":[0.0],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T08:00:00.000+0000\",\"sampleCount\":1.0,\"value\":0.0}]}",
+       "StateTransitionedTimestamp": "2026-12-05 13:36:55.180000+05:30",
+       "StateUpdatedTimestamp": "2026-12-05 13:36:55.180000+05:30",
        "StateValue": "OK",
        "Statistic": "Maximum",
        "Threshold": 1.0,
@@ -4097,7 +5126,7 @@
         "arn:aws:sns:us-west-2:111122223333:arv-alerts"
        ],
        "AlarmArn": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-good-errors",
-       "AlarmConfigurationUpdatedTimestamp": "2026-12-04 18:08:08.502000+05:30",
+       "AlarmConfigurationUpdatedTimestamp": "2026-12-05 13:33:22.933000+05:30",
        "AlarmName": "arv-good-errors",
        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
        "Dimensions": [
@@ -4113,9 +5142,9 @@
        "OKActions": [],
        "Period": 300,
        "StateReason": "Threshold Crossed: no datapoints were received for 1 period and 1 missing datapoint was treated as [NonBreaching].",
-       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-04T12:39:24.150+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-04T12:34:00.000+0000\"}]}",
-       "StateTransitionedTimestamp": "2026-12-04 18:09:24.152000+05:30",
-       "StateUpdatedTimestamp": "2026-12-04 18:09:24.152000+05:30",
+       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T08:04:53.154+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T07:59:00.000+0000\"}]}",
+       "StateTransitionedTimestamp": "2026-12-05 13:34:53.156000+05:30",
+       "StateUpdatedTimestamp": "2026-12-05 13:34:53.156000+05:30",
        "StateValue": "OK",
        "Statistic": "Sum",
        "Threshold": 1.0,
@@ -4127,7 +5156,7 @@
         "arn:aws:sns:us-west-2:111122223333:arv-alerts"
        ],
        "AlarmArn": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-good-queue-backlog",
-       "AlarmConfigurationUpdatedTimestamp": "2026-12-04 18:07:56.566000+05:30",
+       "AlarmConfigurationUpdatedTimestamp": "2026-12-05 13:33:08.353000+05:30",
        "AlarmName": "arv-good-queue-backlog",
        "ComparisonOperator": "GreaterThanThreshold",
        "Dimensions": [
@@ -4142,10 +5171,10 @@
        "Namespace": "AWS/SQS",
        "OKActions": [],
        "Period": 300,
-       "StateReason": "Threshold Crossed: 1 datapoint [0.0 (04/12/26 12:37:00)] was not greater than the threshold (900.0).",
-       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-04T12:43:04.430+0000\",\"startDate\":\"2026-12-04T12:37:00.000+0000\",\"statistic\":\"Maximum\",\"period\":300,\"recentDatapoints\":[0.0],\"threshold\":900.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-04T12:37:00.000+0000\",\"sampleCount\":1.0,\"value\":0.0}]}",
-       "StateTransitionedTimestamp": "2026-12-04 18:13:04.431000+05:30",
-       "StateUpdatedTimestamp": "2026-12-04 18:13:04.431000+05:30",
+       "StateReason": "Threshold Crossed: 1 datapoint [0.0 (05/12/26 08:01:00)] was not greater than the threshold (900.0).",
+       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T08:07:02.365+0000\",\"startDate\":\"2026-12-05T08:01:00.000+0000\",\"statistic\":\"Maximum\",\"period\":300,\"recentDatapoints\":[0.0],\"threshold\":900.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T08:01:00.000+0000\",\"sampleCount\":1.0,\"value\":0.0}]}",
+       "StateTransitionedTimestamp": "2026-12-05 13:37:02.366000+05:30",
+       "StateUpdatedTimestamp": "2026-12-05 13:37:02.366000+05:30",
        "StateValue": "OK",
        "Statistic": "Maximum",
        "Threshold": 900.0,
@@ -4157,17 +5186,17 @@
         "arn:aws:sns:us-west-2:111122223333:arv-alerts"
        ],
        "AlarmArn": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-good-svc-cpu",
-       "AlarmConfigurationUpdatedTimestamp": "2026-12-04 18:07:36.041000+05:30",
+       "AlarmConfigurationUpdatedTimestamp": "2026-12-05 13:32:52.617000+05:30",
        "AlarmName": "arv-good-svc-cpu",
        "ComparisonOperator": "GreaterThanThreshold",
        "Dimensions": [
         {
-         "Name": "ServiceName",
-         "Value": "arv-good-svc"
-        },
-        {
          "Name": "ClusterName",
          "Value": "arv-good"
+        },
+        {
+         "Name": "ServiceName",
+         "Value": "arv-good-svc"
         }
        ],
        "EvaluationPeriods": 2,
@@ -4176,10 +5205,10 @@
        "Namespace": "AWS/ECS",
        "OKActions": [],
        "Period": 300,
-       "StateReason": "Threshold Crossed: 1 datapoint [0.0 (04/12/26 12:34:00)] was not greater than the threshold (90.0).",
-       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-04T12:41:51.516+0000\",\"startDate\":\"2026-12-04T12:34:00.000+0000\",\"statistic\":\"Average\",\"period\":300,\"recentDatapoints\":[0.0],\"threshold\":90.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-04T12:34:00.000+0000\",\"sampleCount\":1.0,\"value\":0.0}]}",
-       "StateTransitionedTimestamp": "2026-12-04 18:11:51.517000+05:30",
-       "StateUpdatedTimestamp": "2026-12-04 18:11:51.517000+05:30",
+       "StateReason": "Threshold Crossed: 1 datapoint [0.0 (05/12/26 07:59:00)] was not greater than the threshold (90.0).",
+       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T08:06:30.342+0000\",\"startDate\":\"2026-12-05T07:59:00.000+0000\",\"statistic\":\"Average\",\"period\":300,\"recentDatapoints\":[0.0],\"threshold\":90.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T07:59:00.000+0000\",\"sampleCount\":1.0,\"value\":0.0}]}",
+       "StateTransitionedTimestamp": "2026-12-05 13:36:30.353000+05:30",
+       "StateUpdatedTimestamp": "2026-12-05 13:36:30.353000+05:30",
        "StateValue": "OK",
        "Statistic": "Average",
        "Threshold": 90.0,
@@ -4191,7 +5220,7 @@
         "arn:aws:sns:us-west-2:111122223333:arv-alerts"
        ],
        "AlarmArn": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-no-retention-errors",
-       "AlarmConfigurationUpdatedTimestamp": "2026-12-04 18:08:08.534000+05:30",
+       "AlarmConfigurationUpdatedTimestamp": "2026-12-05 13:33:22.152000+05:30",
        "AlarmName": "arv-no-retention-errors",
        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
        "Dimensions": [
@@ -4207,9 +5236,9 @@
        "OKActions": [],
        "Period": 300,
        "StateReason": "Threshold Crossed: no datapoints were received for 1 period and 1 missing datapoint was treated as [NonBreaching].",
-       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-04T12:39:46.208+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-04T12:34:00.000+0000\"}]}",
-       "StateTransitionedTimestamp": "2026-12-04 18:09:46.211000+05:30",
-       "StateUpdatedTimestamp": "2026-12-04 18:09:46.211000+05:30",
+       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T08:04:24.600+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T07:59:00.000+0000\"}]}",
+       "StateTransitionedTimestamp": "2026-12-05 13:34:24.601000+05:30",
+       "StateUpdatedTimestamp": "2026-12-05 13:34:24.601000+05:30",
        "StateValue": "OK",
        "Statistic": "Sum",
        "Threshold": 1.0,
@@ -4221,7 +5250,7 @@
         "arn:aws:sns:us-west-2:111122223333:arv-alerts"
        ],
        "AlarmArn": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-old-runtime-errors",
-       "AlarmConfigurationUpdatedTimestamp": "2026-12-04 18:08:09.483000+05:30",
+       "AlarmConfigurationUpdatedTimestamp": "2026-12-05 13:33:23.139000+05:30",
        "AlarmName": "arv-old-runtime-errors",
        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
        "Dimensions": [
@@ -4237,9 +5266,9 @@
        "OKActions": [],
        "Period": 300,
        "StateReason": "Threshold Crossed: no datapoints were received for 1 period and 1 missing datapoint was treated as [NonBreaching].",
-       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-04T12:39:47.427+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-04T12:34:00.000+0000\"}]}",
-       "StateTransitionedTimestamp": "2026-12-04 18:09:47.428000+05:30",
-       "StateUpdatedTimestamp": "2026-12-04 18:09:47.428000+05:30",
+       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T08:04:32.766+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T07:59:00.000+0000\"}]}",
+       "StateTransitionedTimestamp": "2026-12-05 13:34:32.768000+05:30",
+       "StateUpdatedTimestamp": "2026-12-05 13:34:32.768000+05:30",
        "StateValue": "OK",
        "Statistic": "Sum",
        "Threshold": 1.0,
@@ -4251,7 +5280,7 @@
         "arn:aws:sns:us-west-2:111122223333:arv-alerts"
        ],
        "AlarmArn": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-provisioned-errors",
-       "AlarmConfigurationUpdatedTimestamp": "2026-12-04 18:08:09.470000+05:30",
+       "AlarmConfigurationUpdatedTimestamp": "2026-12-05 13:33:22.167000+05:30",
        "AlarmName": "arv-provisioned-errors",
        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
        "Dimensions": [
@@ -4267,9 +5296,37 @@
        "OKActions": [],
        "Period": 300,
        "StateReason": "Threshold Crossed: no datapoints were received for 1 period and 1 missing datapoint was treated as [NonBreaching].",
-       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-04T12:39:49.655+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-04T12:34:00.000+0000\"}]}",
-       "StateTransitionedTimestamp": "2026-12-04 18:09:49.657000+05:30",
-       "StateUpdatedTimestamp": "2026-12-04 18:09:49.657000+05:30",
+       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T08:04:44.229+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T07:59:00.000+0000\"}]}",
+       "StateTransitionedTimestamp": "2026-12-05 13:34:44.231000+05:30",
+       "StateUpdatedTimestamp": "2026-12-05 13:34:44.231000+05:30",
+       "StateValue": "OK",
+       "Statistic": "Sum",
+       "Threshold": 1.0,
+       "TreatMissingData": "notBreaching"
+      },
+      {
+       "ActionsEnabled": true,
+       "AlarmActions": [],
+       "AlarmArn": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-rest-api-5xx",
+       "AlarmConfigurationUpdatedTimestamp": "2026-12-05 13:31:36.695000+05:30",
+       "AlarmName": "arv-rest-api-5xx",
+       "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+       "Dimensions": [
+        {
+         "Name": "ApiName",
+         "Value": "arv-rest-api"
+        }
+       ],
+       "EvaluationPeriods": 1,
+       "InsufficientDataActions": [],
+       "MetricName": "5XXError",
+       "Namespace": "AWS/ApiGateway",
+       "OKActions": [],
+       "Period": 300,
+       "StateReason": "Threshold Crossed: no datapoints were received for 1 period and 1 missing datapoint was treated as [NonBreaching].",
+       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T08:02:34.655+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T07:57:00.000+0000\"}]}",
+       "StateTransitionedTimestamp": "2026-12-05 13:32:34.657000+05:30",
+       "StateUpdatedTimestamp": "2026-12-05 13:32:34.657000+05:30",
        "StateValue": "OK",
        "Statistic": "Sum",
        "Threshold": 1.0,
@@ -4281,7 +5338,7 @@
         "arn:aws:sns:us-west-2:111122223333:arv-alerts"
        ],
        "AlarmArn": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-worker-errors",
-       "AlarmConfigurationUpdatedTimestamp": "2026-12-04 18:08:08.506000+05:30",
+       "AlarmConfigurationUpdatedTimestamp": "2026-12-05 13:33:22.136000+05:30",
        "AlarmName": "arv-worker-errors",
        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
        "Dimensions": [
@@ -4296,10 +5353,10 @@
        "Namespace": "AWS/Lambda",
        "OKActions": [],
        "Period": 300,
-       "StateReason": "Threshold Crossed: 1 datapoint [2.0 (04/12/26 12:38:00)] was greater than or equal to the threshold (1.0).",
-       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-04T12:43:05.854+0000\",\"startDate\":\"2026-12-04T12:38:00.000+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[2.0],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-04T12:38:00.000+0000\",\"sampleCount\":2.0,\"value\":2.0}]}",
-       "StateTransitionedTimestamp": "2026-12-04 18:13:05.856000+05:30",
-       "StateUpdatedTimestamp": "2026-12-04 18:13:05.856000+05:30",
+       "StateReason": "Threshold Crossed: 1 datapoint [3.0 (05/12/26 08:03:00)] was greater than or equal to the threshold (1.0).",
+       "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T08:08:50.274+0000\",\"startDate\":\"2026-12-05T08:03:00.000+0000\",\"statistic\":\"Sum\",\"period\":300,\"recentDatapoints\":[3.0],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T08:03:00.000+0000\",\"sampleCount\":3.0,\"value\":3.0}]}",
+       "StateTransitionedTimestamp": "2026-12-05 13:38:50.275000+05:30",
+       "StateUpdatedTimestamp": "2026-12-05 13:38:50.275000+05:30",
        "StateValue": "ALARM",
        "Statistic": "Sum",
        "Threshold": 1.0,
@@ -4308,7 +5365,12 @@
      ]
     }
    ],
-   "params": {},
+   "params": {
+    "AlarmTypes": [
+     "MetricAlarm",
+     "CompositeAlarm"
+    ]
+   },
    "service": "cloudwatch",
    "status": "ok"
   },
@@ -4324,11 +5386,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         1.0,
-        4.0
+        4.0,
+        1.0
        ]
       },
       {
@@ -4337,9 +5401,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -4350,9 +5416,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -4363,11 +5431,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         2.13,
-        2.42
+        2.42,
+        2.25
        ]
       },
       {
@@ -4404,11 +5474,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         1.0,
-        4.0
+        4.0,
+        1.0
        ]
       },
       {
@@ -4417,9 +5489,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -4430,9 +5504,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -4443,11 +5519,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         2.53,
-        14.34
+        14.34,
+        1.85
        ]
       },
       {
@@ -4455,10 +5533,12 @@
        "Label": "AWS/Lambda|Invocations|Sum|arv-desk-api",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
-        8.0
+        8.0,
+        4.0
        ]
       },
       {
@@ -4466,9 +5546,11 @@
        "Label": "AWS/Lambda|Errors|Sum|arv-desk-api",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0
        ]
       },
@@ -4477,9 +5559,11 @@
        "Label": "AWS/Lambda|Throttles|Sum|arv-desk-api",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0
        ]
       },
@@ -4488,10 +5572,12 @@
        "Label": "AWS/Lambda|Duration|Maximum|arv-desk-api",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
-        2.16
+        2.16,
+        3.62
        ]
       },
       {
@@ -4499,10 +5585,12 @@
        "Label": "AWS/Lambda|Invocations|Sum|arv-duration-only",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
-        4.0
+        4.0,
+        1.0
        ]
       },
       {
@@ -4510,9 +5598,11 @@
        "Label": "AWS/Lambda|Errors|Sum|arv-duration-only",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0
        ]
       },
@@ -4521,9 +5611,11 @@
        "Label": "AWS/Lambda|Throttles|Sum|arv-duration-only",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0
        ]
       },
@@ -4532,10 +5624,12 @@
        "Label": "AWS/Lambda|Duration|Maximum|arv-duration-only",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
-        4.28
+        4.28,
+        2.2
        ]
       },
       {
@@ -4544,11 +5638,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         5.0,
-        20.0
+        20.0,
+        18.0
        ]
       },
       {
@@ -4557,11 +5653,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         5.0,
-        20.0
+        20.0,
+        18.0
        ]
       },
       {
@@ -4570,9 +5668,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -4583,11 +5683,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         55.77,
-        58.82
+        58.82,
+        50.75
        ]
       },
       {
@@ -4596,11 +5698,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         5.0,
-        26.0
+        29.0,
+        8.0
        ]
       },
       {
@@ -4609,9 +5713,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -4622,9 +5728,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -4635,11 +5743,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         7.07,
-        36.88
+        53.62,
+        29.52
        ]
       },
       {
@@ -4648,11 +5758,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         1.0,
-        4.0
+        4.0,
+        1.0
        ]
       },
       {
@@ -4661,9 +5773,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -4674,9 +5788,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -4687,11 +5803,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         2.34,
-        2.27
+        2.27,
+        2.2
        ]
       },
       {
@@ -4700,11 +5818,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         1.0,
-        4.0
+        4.0,
+        1.0
        ]
       },
       {
@@ -4713,9 +5833,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -4726,9 +5848,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -4739,11 +5863,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         2.0,
-        2.12
+        2.12,
+        2.13
        ]
       },
       {
@@ -4752,11 +5878,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         1.0,
-        4.0
+        4.0,
+        1.0
        ]
       },
       {
@@ -4765,9 +5893,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -4778,9 +5908,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -4791,11 +5923,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         1.49,
-        1.58
+        1.58,
+        1.34
        ]
       },
       {
@@ -4831,10 +5965,12 @@
        "Label": "AWS/Lambda|Invocations|Sum|arv-provisioned",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
-        3.0
+        3.0,
+        1.0
        ]
       },
       {
@@ -4842,9 +5978,11 @@
        "Label": "AWS/Lambda|Errors|Sum|arv-provisioned",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0
        ]
       },
@@ -4853,9 +5991,11 @@
        "Label": "AWS/Lambda|Throttles|Sum|arv-provisioned",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0
        ]
       },
@@ -4864,10 +6004,12 @@
        "Label": "AWS/Lambda|Duration|Maximum|arv-provisioned",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
-        38.57
+        38.57,
+        4.31
        ]
       },
       {
@@ -4876,11 +6018,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         3.0,
-        12.0
+        12.0,
+        3.0
        ]
       },
       {
@@ -4889,11 +6033,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         3.0,
-        12.0
+        12.0,
+        3.0
        ]
       },
       {
@@ -4902,9 +6048,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -4915,11 +6063,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         32.61,
-        58.09
+        58.09,
+        24.8
        ]
       },
       {
@@ -4927,10 +6077,12 @@
        "Label": "AWS/SQS|NumberOfMessagesSent|Sum|arv-desk-jobs",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
-        6.0
+        6.0,
+        3.0
        ]
       },
       {
@@ -4938,9 +6090,11 @@
        "Label": "AWS/SQS|ApproximateAgeOfOldestMessage|Maximum|arv-desk-jobs",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0
        ]
       },
@@ -4949,9 +6103,11 @@
        "Label": "AWS/SQS|NumberOfMessagesSent|Sum|arv-desk-jobs-dlq",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0
        ]
       },
@@ -4960,9 +6116,11 @@
        "Label": "AWS/SQS|ApproximateAgeOfOldestMessage|Maximum|arv-desk-jobs-dlq",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0
        ]
       },
@@ -4971,9 +6129,11 @@
        "Label": "AWS/SQS|NumberOfMessagesSent|Sum|arv-desk-legacy",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0
        ]
       },
@@ -4982,9 +6142,11 @@
        "Label": "AWS/SQS|ApproximateAgeOfOldestMessage|Maximum|arv-desk-legacy",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0
        ]
       },
@@ -4993,9 +6155,11 @@
        "Label": "AWS/SQS|NumberOfMessagesSent|Sum|arv-desk-stack-queue",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0
        ]
       },
@@ -5004,9 +6168,11 @@
        "Label": "AWS/SQS|ApproximateAgeOfOldestMessage|Maximum|arv-desk-stack-queue",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0
        ]
       },
@@ -5016,9 +6182,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -5029,9 +6197,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -5042,11 +6212,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         3.0,
-        12.0
+        12.0,
+        3.0
        ]
       },
       {
@@ -5055,9 +6227,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -5068,9 +6242,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -5081,9 +6257,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -5094,11 +6272,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         3.0,
-        12.0
+        12.0,
+        3.0
        ]
       },
       {
@@ -5107,11 +6287,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         1459.0,
-        1600.0
+        1600.0,
+        268.0
        ]
       },
       {
@@ -5120,11 +6302,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         3.0,
-        12.0
+        12.0,
+        3.0
        ]
       },
       {
@@ -5133,11 +6317,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         0.0,
-        7.0
+        7.0,
+        11.0
        ]
       },
       {
@@ -5146,9 +6332,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -5159,11 +6347,13 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
         1462.0,
-        1669.0
+        1669.0,
+        294.0
        ]
       },
       {
@@ -5172,9 +6362,11 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
@@ -5185,132 +6377,281 @@
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
       },
       {
        "Id": "m74",
-       "Label": "AWS/Events|Invocations|Sum|arv-cron",
+       "Label": "AWS/Events|Invocations|Sum|arv-alarm-router",
        "StatusCode": "Complete",
        "Timestamps": [],
        "Values": []
       },
       {
        "Id": "m75",
-       "Label": "AWS/Events|FailedInvocations|Sum|arv-cron",
+       "Label": "AWS/Events|FailedInvocations|Sum|arv-alarm-router",
        "StatusCode": "Complete",
        "Timestamps": [],
        "Values": []
       },
       {
        "Id": "m76",
-       "Label": "AWS/Events|Invocations|Sum|arv-events-good",
+       "Label": "AWS/Events|Invocations|Sum|arv-cron",
        "StatusCode": "Complete",
-       "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
-       ],
-       "Values": [
-        2.0
-       ]
+       "Timestamps": [],
+       "Values": []
       },
       {
        "Id": "m77",
-       "Label": "AWS/Events|FailedInvocations|Sum|arv-events-good",
+       "Label": "AWS/Events|FailedInvocations|Sum|arv-cron",
        "StatusCode": "Complete",
        "Timestamps": [],
        "Values": []
       },
       {
        "Id": "m78",
-       "Label": "AWS/Events|Invocations|Sum|arv-events-refused",
+       "Label": "AWS/Events|Invocations|Sum|arv-events-good",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
-        12.0
+        5.0,
+        2.0
        ]
       },
       {
        "Id": "m79",
-       "Label": "AWS/Events|FailedInvocations|Sum|arv-events-refused",
+       "Label": "AWS/Events|FailedInvocations|Sum|arv-events-good",
        "StatusCode": "Complete",
-       "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
-       ],
-       "Values": [
-        12.0
-       ]
+       "Timestamps": [],
+       "Values": []
       },
       {
        "Id": "m80",
-       "Label": "AWS/Lambda|ProvisionedConcurrencyUtilization|Maximum|arv-provisioned:live",
+       "Label": "AWS/Events|Invocations|Sum|arv-events-refused",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
-        0.1
+        28.0,
+        10.0
        ]
       },
       {
        "Id": "m81",
-       "Label": "AWS/SNS|NumberOfNotificationsDelivered|Sum|arv-alerts",
+       "Label": "AWS/Events|FailedInvocations|Sum|arv-events-refused",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
-        1.0,
-        8.0
+        28.0,
+        10.0
        ]
       },
       {
        "Id": "m82",
+       "Label": "AWS/Lambda|IteratorAge|Maximum|arv-failing",
+       "StatusCode": "Complete",
+       "Timestamps": [
+        "2026-12-05 05:30:00+05:30"
+       ],
+       "Values": [
+        254727.0
+       ]
+      },
+      {
+       "Id": "m83",
+       "Label": "AWS/States|ExecutionsStarted|Sum|arv-flow-failing",
+       "StatusCode": "Complete",
+       "Timestamps": [
+        "2026-12-05 05:30:00+05:30"
+       ],
+       "Values": [
+        3.0
+       ]
+      },
+      {
+       "Id": "m84",
+       "Label": "AWS/States|ExecutionsFailed|Sum|arv-flow-failing",
+       "StatusCode": "Complete",
+       "Timestamps": [
+        "2026-12-05 05:30:00+05:30"
+       ],
+       "Values": [
+        3.0
+       ]
+      },
+      {
+       "Id": "m85",
+       "Label": "AWS/States|ExecutionsTimedOut|Sum|arv-flow-failing",
+       "StatusCode": "Complete",
+       "Timestamps": [
+        "2026-12-05 05:30:00+05:30"
+       ],
+       "Values": [
+        0.0
+       ]
+      },
+      {
+       "Id": "m86",
+       "Label": "AWS/States|ExecutionsStarted|Sum|arv-flow-good",
+       "StatusCode": "Complete",
+       "Timestamps": [
+        "2026-12-05 05:30:00+05:30"
+       ],
+       "Values": [
+        2.0
+       ]
+      },
+      {
+       "Id": "m87",
+       "Label": "AWS/States|ExecutionsFailed|Sum|arv-flow-good",
+       "StatusCode": "Complete",
+       "Timestamps": [
+        "2026-12-05 05:30:00+05:30"
+       ],
+       "Values": [
+        0.0
+       ]
+      },
+      {
+       "Id": "m88",
+       "Label": "AWS/States|ExecutionsTimedOut|Sum|arv-flow-good",
+       "StatusCode": "Complete",
+       "Timestamps": [
+        "2026-12-05 05:30:00+05:30"
+       ],
+       "Values": [
+        0.0
+       ]
+      },
+      {
+       "Id": "m89",
+       "Label": "AWS/ApiGateway|Count|Sum|arv-rest-api",
+       "StatusCode": "Complete",
+       "Timestamps": [
+        "2026-12-05 05:30:00+05:30"
+       ],
+       "Values": [
+        5.0
+       ]
+      },
+      {
+       "Id": "m90",
+       "Label": "AWS/ApiGateway|5XXError|Sum|arv-rest-api",
+       "StatusCode": "Complete",
+       "Timestamps": [
+        "2026-12-05 05:30:00+05:30"
+       ],
+       "Values": [
+        0.0
+       ]
+      },
+      {
+       "Id": "m91",
+       "Label": "AWS/ApiGateway|Count|Sum|arv-http-api",
+       "StatusCode": "Complete",
+       "Timestamps": [
+        "2026-12-05 05:30:00+05:30"
+       ],
+       "Values": [
+        5.0
+       ]
+      },
+      {
+       "Id": "m92",
+       "Label": "AWS/ApiGateway|5XXError|Sum|arv-http-api",
+       "StatusCode": "Complete",
+       "Timestamps": [
+        "2026-12-05 05:30:00+05:30"
+       ],
+       "Values": [
+        5.0
+       ]
+      },
+      {
+       "Id": "m93",
+       "Label": "AWS/Lambda|ProvisionedConcurrencyUtilization|Maximum|arv-provisioned:live",
+       "StatusCode": "Complete",
+       "Timestamps": [
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
+       ],
+       "Values": [
+        0.1,
+        0.1
+       ]
+      },
+      {
+       "Id": "m94",
+       "Label": "AWS/SNS|NumberOfNotificationsDelivered|Sum|arv-alerts",
+       "StatusCode": "Complete",
+       "Timestamps": [
+        "2026-12-03 05:30:00+05:30",
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
+       ],
+       "Values": [
+        1.0,
+        8.0,
+        2.0
+       ]
+      },
+      {
+       "Id": "m95",
        "Label": "AWS/SNS|NumberOfNotificationsFailed|Sum|arv-alerts",
        "StatusCode": "Complete",
        "Timestamps": [
         "2026-12-03 05:30:00+05:30",
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-04 05:30:00+05:30",
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
+        0.0,
         0.0,
         0.0
        ]
       },
       {
-       "Id": "m83",
+       "Id": "m96",
        "Label": "AWS/SNS|NumberOfNotificationsDelivered|Sum|arv-nobody",
        "StatusCode": "Complete",
        "Timestamps": [],
        "Values": []
       },
       {
-       "Id": "m84",
+       "Id": "m97",
        "Label": "AWS/SNS|NumberOfNotificationsFailed|Sum|arv-nobody",
        "StatusCode": "Complete",
        "Timestamps": [],
        "Values": []
       },
       {
-       "Id": "m85",
-       "Label": "AWS/ApplicationELB|ProcessedBytes|Sum|app/arv-lb-empty/831aaaa1b12e8c68",
+       "Id": "m98",
+       "Label": "AWS/ApplicationELB|ProcessedBytes|Sum|app/arv-lb-empty/62b849c4e04b9dae",
        "StatusCode": "Complete",
        "Timestamps": [
-        "2026-12-04 05:30:00+05:30"
+        "2026-12-05 05:30:00+05:30"
        ],
        "Values": [
-        1356.0
+        1353.0
        ]
       },
       {
-       "Id": "m86",
-       "Label": "AWS/ApplicationELB|ProcessedBytes|Sum|app/arv-lb-idle/b5a34b1683737a95",
+       "Id": "m99",
+       "Label": "AWS/ApplicationELB|ProcessedBytes|Sum|app/arv-lb-idle/47428559e1488f72",
        "StatusCode": "Complete",
        "Timestamps": [],
        "Values": []
@@ -5319,7 +6660,7 @@
     }
    ],
    "params": {
-    "EndTime": "2026-12-04T12:50:00Z",
+    "EndTime": "2026-12-05T08:13:00Z",
     "MetricDataQueries": [
      {
       "Id": "m0",
@@ -6729,6 +8070,44 @@
      },
      {
       "Id": "m74",
+      "Label": "AWS/Events|Invocations|Sum|arv-alarm-router",
+      "MetricStat": {
+       "Metric": {
+        "Dimensions": [
+         {
+          "Name": "RuleName",
+          "Value": "arv-alarm-router"
+         }
+        ],
+        "MetricName": "Invocations",
+        "Namespace": "AWS/Events"
+       },
+       "Period": 86400,
+       "Stat": "Sum"
+      },
+      "ReturnData": true
+     },
+     {
+      "Id": "m75",
+      "Label": "AWS/Events|FailedInvocations|Sum|arv-alarm-router",
+      "MetricStat": {
+       "Metric": {
+        "Dimensions": [
+         {
+          "Name": "RuleName",
+          "Value": "arv-alarm-router"
+         }
+        ],
+        "MetricName": "FailedInvocations",
+        "Namespace": "AWS/Events"
+       },
+       "Period": 86400,
+       "Stat": "Sum"
+      },
+      "ReturnData": true
+     },
+     {
+      "Id": "m76",
       "Label": "AWS/Events|Invocations|Sum|arv-cron",
       "MetricStat": {
        "Metric": {
@@ -6747,7 +8126,7 @@
       "ReturnData": true
      },
      {
-      "Id": "m75",
+      "Id": "m77",
       "Label": "AWS/Events|FailedInvocations|Sum|arv-cron",
       "MetricStat": {
        "Metric": {
@@ -6766,7 +8145,7 @@
       "ReturnData": true
      },
      {
-      "Id": "m76",
+      "Id": "m78",
       "Label": "AWS/Events|Invocations|Sum|arv-events-good",
       "MetricStat": {
        "Metric": {
@@ -6785,7 +8164,7 @@
       "ReturnData": true
      },
      {
-      "Id": "m77",
+      "Id": "m79",
       "Label": "AWS/Events|FailedInvocations|Sum|arv-events-good",
       "MetricStat": {
        "Metric": {
@@ -6804,7 +8183,7 @@
       "ReturnData": true
      },
      {
-      "Id": "m78",
+      "Id": "m80",
       "Label": "AWS/Events|Invocations|Sum|arv-events-refused",
       "MetricStat": {
        "Metric": {
@@ -6823,7 +8202,7 @@
       "ReturnData": true
      },
      {
-      "Id": "m79",
+      "Id": "m81",
       "Label": "AWS/Events|FailedInvocations|Sum|arv-events-refused",
       "MetricStat": {
        "Metric": {
@@ -6842,7 +8221,216 @@
       "ReturnData": true
      },
      {
-      "Id": "m80",
+      "Id": "m82",
+      "Label": "AWS/Lambda|IteratorAge|Maximum|arv-failing",
+      "MetricStat": {
+       "Metric": {
+        "Dimensions": [
+         {
+          "Name": "FunctionName",
+          "Value": "arv-failing"
+         }
+        ],
+        "MetricName": "IteratorAge",
+        "Namespace": "AWS/Lambda"
+       },
+       "Period": 86400,
+       "Stat": "Maximum"
+      },
+      "ReturnData": true
+     },
+     {
+      "Id": "m83",
+      "Label": "AWS/States|ExecutionsStarted|Sum|arv-flow-failing",
+      "MetricStat": {
+       "Metric": {
+        "Dimensions": [
+         {
+          "Name": "StateMachineArn",
+          "Value": "arn:aws:states:us-west-2:111122223333:stateMachine:arv-flow-failing"
+         }
+        ],
+        "MetricName": "ExecutionsStarted",
+        "Namespace": "AWS/States"
+       },
+       "Period": 86400,
+       "Stat": "Sum"
+      },
+      "ReturnData": true
+     },
+     {
+      "Id": "m84",
+      "Label": "AWS/States|ExecutionsFailed|Sum|arv-flow-failing",
+      "MetricStat": {
+       "Metric": {
+        "Dimensions": [
+         {
+          "Name": "StateMachineArn",
+          "Value": "arn:aws:states:us-west-2:111122223333:stateMachine:arv-flow-failing"
+         }
+        ],
+        "MetricName": "ExecutionsFailed",
+        "Namespace": "AWS/States"
+       },
+       "Period": 86400,
+       "Stat": "Sum"
+      },
+      "ReturnData": true
+     },
+     {
+      "Id": "m85",
+      "Label": "AWS/States|ExecutionsTimedOut|Sum|arv-flow-failing",
+      "MetricStat": {
+       "Metric": {
+        "Dimensions": [
+         {
+          "Name": "StateMachineArn",
+          "Value": "arn:aws:states:us-west-2:111122223333:stateMachine:arv-flow-failing"
+         }
+        ],
+        "MetricName": "ExecutionsTimedOut",
+        "Namespace": "AWS/States"
+       },
+       "Period": 86400,
+       "Stat": "Sum"
+      },
+      "ReturnData": true
+     },
+     {
+      "Id": "m86",
+      "Label": "AWS/States|ExecutionsStarted|Sum|arv-flow-good",
+      "MetricStat": {
+       "Metric": {
+        "Dimensions": [
+         {
+          "Name": "StateMachineArn",
+          "Value": "arn:aws:states:us-west-2:111122223333:stateMachine:arv-flow-good"
+         }
+        ],
+        "MetricName": "ExecutionsStarted",
+        "Namespace": "AWS/States"
+       },
+       "Period": 86400,
+       "Stat": "Sum"
+      },
+      "ReturnData": true
+     },
+     {
+      "Id": "m87",
+      "Label": "AWS/States|ExecutionsFailed|Sum|arv-flow-good",
+      "MetricStat": {
+       "Metric": {
+        "Dimensions": [
+         {
+          "Name": "StateMachineArn",
+          "Value": "arn:aws:states:us-west-2:111122223333:stateMachine:arv-flow-good"
+         }
+        ],
+        "MetricName": "ExecutionsFailed",
+        "Namespace": "AWS/States"
+       },
+       "Period": 86400,
+       "Stat": "Sum"
+      },
+      "ReturnData": true
+     },
+     {
+      "Id": "m88",
+      "Label": "AWS/States|ExecutionsTimedOut|Sum|arv-flow-good",
+      "MetricStat": {
+       "Metric": {
+        "Dimensions": [
+         {
+          "Name": "StateMachineArn",
+          "Value": "arn:aws:states:us-west-2:111122223333:stateMachine:arv-flow-good"
+         }
+        ],
+        "MetricName": "ExecutionsTimedOut",
+        "Namespace": "AWS/States"
+       },
+       "Period": 86400,
+       "Stat": "Sum"
+      },
+      "ReturnData": true
+     },
+     {
+      "Id": "m89",
+      "Label": "AWS/ApiGateway|Count|Sum|arv-rest-api",
+      "MetricStat": {
+       "Metric": {
+        "Dimensions": [
+         {
+          "Name": "ApiName",
+          "Value": "arv-rest-api"
+         }
+        ],
+        "MetricName": "Count",
+        "Namespace": "AWS/ApiGateway"
+       },
+       "Period": 86400,
+       "Stat": "Sum"
+      },
+      "ReturnData": true
+     },
+     {
+      "Id": "m90",
+      "Label": "AWS/ApiGateway|5XXError|Sum|arv-rest-api",
+      "MetricStat": {
+       "Metric": {
+        "Dimensions": [
+         {
+          "Name": "ApiName",
+          "Value": "arv-rest-api"
+         }
+        ],
+        "MetricName": "5XXError",
+        "Namespace": "AWS/ApiGateway"
+       },
+       "Period": 86400,
+       "Stat": "Sum"
+      },
+      "ReturnData": true
+     },
+     {
+      "Id": "m91",
+      "Label": "AWS/ApiGateway|Count|Sum|arv-http-api",
+      "MetricStat": {
+       "Metric": {
+        "Dimensions": [
+         {
+          "Name": "ApiId",
+          "Value": "v9nk7gvyi9"
+         }
+        ],
+        "MetricName": "Count",
+        "Namespace": "AWS/ApiGateway"
+       },
+       "Period": 86400,
+       "Stat": "Sum"
+      },
+      "ReturnData": true
+     },
+     {
+      "Id": "m92",
+      "Label": "AWS/ApiGateway|5XXError|Sum|arv-http-api",
+      "MetricStat": {
+       "Metric": {
+        "Dimensions": [
+         {
+          "Name": "ApiId",
+          "Value": "v9nk7gvyi9"
+         }
+        ],
+        "MetricName": "5xx",
+        "Namespace": "AWS/ApiGateway"
+       },
+       "Period": 86400,
+       "Stat": "Sum"
+      },
+      "ReturnData": true
+     },
+     {
+      "Id": "m93",
       "Label": "AWS/Lambda|ProvisionedConcurrencyUtilization|Maximum|arv-provisioned:live",
       "MetricStat": {
        "Metric": {
@@ -6865,7 +8453,7 @@
       "ReturnData": true
      },
      {
-      "Id": "m81",
+      "Id": "m94",
       "Label": "AWS/SNS|NumberOfNotificationsDelivered|Sum|arv-alerts",
       "MetricStat": {
        "Metric": {
@@ -6884,7 +8472,7 @@
       "ReturnData": true
      },
      {
-      "Id": "m82",
+      "Id": "m95",
       "Label": "AWS/SNS|NumberOfNotificationsFailed|Sum|arv-alerts",
       "MetricStat": {
        "Metric": {
@@ -6903,7 +8491,7 @@
       "ReturnData": true
      },
      {
-      "Id": "m83",
+      "Id": "m96",
       "Label": "AWS/SNS|NumberOfNotificationsDelivered|Sum|arv-nobody",
       "MetricStat": {
        "Metric": {
@@ -6922,7 +8510,7 @@
       "ReturnData": true
      },
      {
-      "Id": "m84",
+      "Id": "m97",
       "Label": "AWS/SNS|NumberOfNotificationsFailed|Sum|arv-nobody",
       "MetricStat": {
        "Metric": {
@@ -6941,14 +8529,14 @@
       "ReturnData": true
      },
      {
-      "Id": "m85",
-      "Label": "AWS/ApplicationELB|ProcessedBytes|Sum|app/arv-lb-empty/831aaaa1b12e8c68",
+      "Id": "m98",
+      "Label": "AWS/ApplicationELB|ProcessedBytes|Sum|app/arv-lb-empty/62b849c4e04b9dae",
       "MetricStat": {
        "Metric": {
         "Dimensions": [
          {
           "Name": "LoadBalancer",
-          "Value": "app/arv-lb-empty/831aaaa1b12e8c68"
+          "Value": "app/arv-lb-empty/62b849c4e04b9dae"
          }
         ],
         "MetricName": "ProcessedBytes",
@@ -6960,14 +8548,14 @@
       "ReturnData": true
      },
      {
-      "Id": "m86",
-      "Label": "AWS/ApplicationELB|ProcessedBytes|Sum|app/arv-lb-idle/b5a34b1683737a95",
+      "Id": "m99",
+      "Label": "AWS/ApplicationELB|ProcessedBytes|Sum|app/arv-lb-idle/47428559e1488f72",
       "MetricStat": {
        "Metric": {
         "Dimensions": [
          {
           "Name": "LoadBalancer",
-          "Value": "app/arv-lb-idle/b5a34b1683737a95"
+          "Value": "app/arv-lb-idle/47428559e1488f72"
          }
         ],
         "MetricName": "ProcessedBytes",
@@ -6980,7 +8568,7 @@
      }
     ],
     "ScanBy": "TimestampAscending",
-    "StartTime": "2026-09-06T00:00:00Z"
+    "StartTime": "2026-09-07T00:00:00Z"
    },
    "service": "cloudwatch",
    "status": "ok"
@@ -7023,7 +8611,8 @@
    "pages": [
     {
      "TableNames": [
-      "arv-desk-sessions"
+      "arv-desk-sessions",
+      "arv-stream-src"
      ]
     }
    ],
@@ -7037,7 +8626,7 @@
     {
      "Addresses": [
       {
-       "AllocationId": "eipalloc-0cdb1dc11fded47af",
+       "AllocationId": "eipalloc-0ef1728e42d887ad7",
        "Domain": "vpc",
        "NetworkBorderGroup": "us-west-2",
        "PublicIp": "192.0.2.1",
@@ -7054,11 +8643,11 @@
        ]
       },
       {
-       "AllocationId": "eipalloc-0c1975750d8130369",
-       "AssociationId": "eipassoc-03bfe631fc402f556",
+       "AllocationId": "eipalloc-0f1ee6d657bb78640",
+       "AssociationId": "eipassoc-079b678c7bdb092d4",
        "Domain": "vpc",
        "NetworkBorderGroup": "us-west-2",
-       "NetworkInterfaceId": "eni-081aefb7833b1ca82",
+       "NetworkInterfaceId": "eni-07321eadc00730e23",
        "NetworkInterfaceOwnerId": "111122223333",
        "PrivateIpAddress": "192.0.2.1",
        "PublicIp": "192.0.2.1",
@@ -7066,11 +8655,11 @@
        "ServiceManaged": "alb"
       },
       {
-       "AllocationId": "eipalloc-033a75edc8ebd54d2",
-       "AssociationId": "eipassoc-068b888a23fa588fc",
+       "AllocationId": "eipalloc-08d4d2853032255d9",
+       "AssociationId": "eipassoc-0b3c77f60880a7c33",
        "Domain": "vpc",
        "NetworkBorderGroup": "us-west-2",
-       "NetworkInterfaceId": "eni-0a014f76ee359ce3b",
+       "NetworkInterfaceId": "eni-0f1fe31e347a243a2",
        "NetworkInterfaceOwnerId": "111122223333",
        "PrivateIpAddress": "192.0.2.1",
        "PublicIp": "192.0.2.1",
@@ -7108,7 +8697,7 @@
        "Attachments": [],
        "AvailabilityZone": "us-west-2a",
        "AvailabilityZoneId": "usw2-az2",
-       "CreateTime": "2026-12-04 12:36:09.407000+00:00",
+       "CreateTime": "2026-12-05 08:01:19.941000+00:00",
        "Encrypted": false,
        "Iops": 3000,
        "MultiAttachEnabled": false,
@@ -7121,16 +8710,16 @@
        "State": "available",
        "Tags": [
         {
-         "Key": "Name",
-         "Value": "arv-idle-volume"
-        },
-        {
          "Key": "review-fixture",
          "Value": "account-review"
+        },
+        {
+         "Key": "Name",
+         "Value": "arv-idle-volume"
         }
        ],
        "Throughput": 125,
-       "VolumeId": "vol-052189ec1ef63c2d8",
+       "VolumeId": "vol-0cee29f49aaca3315",
        "VolumeType": "gp3"
       }
      ]
@@ -7208,11 +8797,11 @@
       {
        "availabilityZoneRebalancing": "ENABLED",
        "clusterArn": "arn:aws:ecs:us-west-2:111122223333:cluster/arv-good",
-       "createdAt": "2026-12-04 18:07:27.484000+05:30",
+       "createdAt": "2026-12-05 13:32:38.731000+05:30",
        "createdBy": "arn:aws:iam::111122223333:user/sandbox-admin",
        "currentServiceRevisions": [
         {
-         "arn": "arn:aws:ecs:us-west-2:111122223333:service-revision/arv-good/arv-good-svc/4387427058488551019",
+         "arn": "arn:aws:ecs:us-west-2:111122223333:service-revision/arv-good/arv-good-svc/5232845000314011605",
          "pendingTaskCount": 0,
          "requestedTaskCount": 1,
          "runningTaskCount": 1
@@ -7238,10 +8827,10 @@
        },
        "deployments": [
         {
-         "createdAt": "2026-12-04 18:07:27.484000+05:30",
+         "createdAt": "2026-12-05 13:32:38.731000+05:30",
          "desiredCount": 1,
          "failedTasks": 0,
-         "id": "ecs-svc/4387427058488551019",
+         "id": "ecs-svc/5232845000314011605",
          "launchType": "FARGATE",
          "networkConfiguration": {
           "awsvpcConfiguration": {
@@ -7259,11 +8848,11 @@
          "platformFamily": "Linux",
          "platformVersion": "1.4.0",
          "rolloutState": "COMPLETED",
-         "rolloutStateReason": "ECS deployment ecs-svc/4387427058488551019 completed.",
+         "rolloutStateReason": "ECS deployment ecs-svc/5232845000314011605 completed.",
          "runningCount": 1,
          "status": "PRIMARY",
-         "taskDefinition": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep-logged:4",
-         "updatedAt": "2026-12-04 18:08:46.642000+05:30"
+         "taskDefinition": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep-logged:5",
+         "updatedAt": "2026-12-05 13:33:51.044000+05:30"
         }
        ],
        "desiredCount": 1,
@@ -7271,19 +8860,19 @@
        "enableExecuteCommand": false,
        "events": [
         {
-         "createdAt": "2026-12-04 18:08:06.205000+05:30",
-         "id": "ba513a04-c501-466a-93c3-a91aa92f8095",
+         "createdAt": "2026-12-05 13:33:09.711000+05:30",
+         "id": "fca40792-6f0d-415e-ac23-d19f5bb6ce99",
          "message": "(service arv-good-svc) has reached a steady state."
         },
         {
-         "createdAt": "2026-12-04 18:08:06.204000+05:30",
-         "id": "fd15c0c6-63d9-4c29-88bf-911d08acd405",
-         "message": "(service arv-good-svc) (deployment ecs-svc/4387427058488551019) deployment completed."
+         "createdAt": "2026-12-05 13:33:09.710000+05:30",
+         "id": "871d3efa-2a35-454b-a72c-56b6627e1a5e",
+         "message": "(service arv-good-svc) (deployment ecs-svc/5232845000314011605) deployment completed."
         },
         {
-         "createdAt": "2026-12-04 18:07:47.013000+05:30",
-         "id": "4b20a68b-81bd-4310-ad8f-5d2a93b6ca06",
-         "message": "(service arv-good-svc) has started 1 tasks: (task aece8eed69c74c2e83e8cd936814d2a4)."
+         "createdAt": "2026-12-05 13:32:51.259000+05:30",
+         "id": "23aea351-74af-46b0-a861-bed5b86d15e2",
+         "message": "(service arv-good-svc) has started 1 tasks: (task f352063cf3a2450f9db5b0e3c99e103f)."
         }
        ],
        "healthCheckGracePeriodSeconds": 0,
@@ -7315,7 +8904,7 @@
        "serviceName": "arv-good-svc",
        "serviceRegistries": [],
        "status": "ACTIVE",
-       "taskDefinition": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep-logged:4"
+       "taskDefinition": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep-logged:5"
       }
      ]
     }
@@ -7338,11 +8927,11 @@
       {
        "availabilityZoneRebalancing": "ENABLED",
        "clusterArn": "arn:aws:ecs:us-west-2:111122223333:cluster/arv-plain",
-       "createdAt": "2026-12-04 18:07:26.037000+05:30",
+       "createdAt": "2026-12-05 13:32:38.045000+05:30",
        "createdBy": "arn:aws:iam::111122223333:user/sandbox-admin",
        "currentServiceRevisions": [
         {
-         "arn": "arn:aws:ecs:us-west-2:111122223333:service-revision/arv-plain/arv-plain-svc/6936442783323346691",
+         "arn": "arn:aws:ecs:us-west-2:111122223333:service-revision/arv-plain/arv-plain-svc/8837269405433036941",
          "pendingTaskCount": 0,
          "requestedTaskCount": 1,
          "runningTaskCount": 1
@@ -7368,10 +8957,10 @@
        },
        "deployments": [
         {
-         "createdAt": "2026-12-04 18:07:26.037000+05:30",
+         "createdAt": "2026-12-05 13:32:38.045000+05:30",
          "desiredCount": 1,
          "failedTasks": 0,
-         "id": "ecs-svc/6936442783323346691",
+         "id": "ecs-svc/8837269405433036941",
          "launchType": "FARGATE",
          "networkConfiguration": {
           "awsvpcConfiguration": {
@@ -7389,11 +8978,11 @@
          "platformFamily": "Linux",
          "platformVersion": "1.4.0",
          "rolloutState": "COMPLETED",
-         "rolloutStateReason": "ECS deployment ecs-svc/6936442783323346691 completed.",
+         "rolloutStateReason": "ECS deployment ecs-svc/8837269405433036941 completed.",
          "runningCount": 1,
          "status": "PRIMARY",
-         "taskDefinition": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep:5",
-         "updatedAt": "2026-12-04 18:08:50.053000+05:30"
+         "taskDefinition": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep:6",
+         "updatedAt": "2026-12-05 13:33:56.864000+05:30"
         }
        ],
        "desiredCount": 1,
@@ -7401,19 +8990,19 @@
        "enableExecuteCommand": false,
        "events": [
         {
-         "createdAt": "2026-12-04 18:08:08.698000+05:30",
-         "id": "be4bce3b-7149-4ec1-ad1b-465db4aeb80f",
+         "createdAt": "2026-12-05 13:33:14.506000+05:30",
+         "id": "3686bdfa-065f-4448-9c9a-b3f95a5195d8",
          "message": "(service arv-plain-svc) has reached a steady state."
         },
         {
-         "createdAt": "2026-12-04 18:08:08.697000+05:30",
-         "id": "eb4e656a-6093-4442-9001-4348d5ceed15",
-         "message": "(service arv-plain-svc) (deployment ecs-svc/6936442783323346691) deployment completed."
+         "createdAt": "2026-12-05 13:33:14.505000+05:30",
+         "id": "64c8309e-ec11-48ff-8aeb-f7451ea3907e",
+         "message": "(service arv-plain-svc) (deployment ecs-svc/8837269405433036941) deployment completed."
         },
         {
-         "createdAt": "2026-12-04 18:07:49.714000+05:30",
-         "id": "5a4d1e25-06da-493d-9b13-74e0a4e936fe",
-         "message": "(service arv-plain-svc) has started 1 tasks: (task cb6759ff524f411984c34a582ab966e3)."
+         "createdAt": "2026-12-05 13:32:56.080000+05:30",
+         "id": "0ef6cbc4-3d62-407e-9da8-f24b44ffb5c0",
+         "message": "(service arv-plain-svc) has started 1 tasks: (task 9acda80a1c0a4e3da084125d2a541df4)."
         }
        ],
        "healthCheckGracePeriodSeconds": 0,
@@ -7445,7 +9034,7 @@
        "serviceName": "arv-plain-svc",
        "serviceRegistries": [],
        "status": "ACTIVE",
-       "taskDefinition": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep:5"
+       "taskDefinition": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep:6"
       }
      ]
     }
@@ -7473,12 +9062,12 @@
        }
       ],
       "family": "arv-sleep-logged",
-      "taskDefinitionArn": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep-logged:4"
+      "taskDefinitionArn": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep-logged:5"
      }
     }
    ],
    "params": {
-    "taskDefinition": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep-logged:4"
+    "taskDefinition": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep-logged:5"
    },
    "service": "ecs",
    "status": "ok"
@@ -7494,12 +9083,12 @@
        }
       ],
       "family": "arv-sleep",
-      "taskDefinitionArn": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep:5"
+      "taskDefinitionArn": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep:6"
      }
     }
    ],
    "params": {
-    "taskDefinition": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep:5"
+    "taskDefinition": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep:6"
    },
    "service": "ecs",
    "status": "ok"
@@ -7577,15 +9166,15 @@
         }
        ],
        "CanonicalHostedZoneId": "Z1H1FL5HABSF5",
-       "CreatedTime": "2026-12-04 12:36:30.932000+00:00",
-       "DNSName": "arv-lb-idle-597175329.us-west-2.elb.amazonaws.com",
+       "CreatedTime": "2026-12-05 08:01:38.671000+00:00",
+       "DNSName": "arv-lb-idle-577797621.us-west-2.elb.amazonaws.com",
        "EnablePrefixForIpv6SourceNat": "off",
        "IpAddressType": "ipv4",
-       "LoadBalancerArn": "arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/arv-lb-idle/b5a34b1683737a95",
+       "LoadBalancerArn": "arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/arv-lb-idle/47428559e1488f72",
        "LoadBalancerName": "arv-lb-idle",
        "Scheme": "internet-facing",
        "SecurityGroups": [
-        "sg-0568ac18db26bc91d"
+        "sg-07a5de910ed1bd2b3"
        ],
        "State": {
         "Code": "active"
@@ -7617,15 +9206,15 @@
         }
        ],
        "CanonicalHostedZoneId": "Z1H1FL5HABSF5",
-       "CreatedTime": "2026-12-04 12:36:31.544000+00:00",
-       "DNSName": "arv-lb-empty-1023314538.us-west-2.elb.amazonaws.com",
+       "CreatedTime": "2026-12-05 08:01:39.276000+00:00",
+       "DNSName": "arv-lb-empty-376199485.us-west-2.elb.amazonaws.com",
        "EnablePrefixForIpv6SourceNat": "off",
        "IpAddressType": "ipv4",
-       "LoadBalancerArn": "arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/arv-lb-empty/831aaaa1b12e8c68",
+       "LoadBalancerArn": "arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/arv-lb-empty/62b849c4e04b9dae",
        "LoadBalancerName": "arv-lb-empty",
        "Scheme": "internet-facing",
        "SecurityGroups": [
-        "sg-0568ac18db26bc91d"
+        "sg-07a5de910ed1bd2b3"
        ],
        "State": {
         "Code": "active"
@@ -7655,7 +9244,7 @@
        "HealthyThresholdCount": 5,
        "IpAddressType": "ipv4",
        "LoadBalancerArns": [
-        "arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/arv-lb-empty/831aaaa1b12e8c68"
+        "arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/arv-lb-empty/62b849c4e04b9dae"
        ],
        "Matcher": {
         "HttpCode": "200"
@@ -7663,7 +9252,7 @@
        "Port": 80,
        "Protocol": "HTTP",
        "ProtocolVersion": "HTTP1",
-       "TargetGroupArn": "arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/arv-empty/dde9a792bc9fe3e4",
+       "TargetGroupArn": "arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/arv-empty/e18aec59bae4c8b9",
        "TargetGroupName": "arv-empty",
        "TargetType": "instance",
        "UnhealthyThresholdCount": 2,
@@ -7684,7 +9273,7 @@
     }
    ],
    "params": {
-    "TargetGroupArn": "arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/arv-empty/dde9a792bc9fe3e4"
+    "TargetGroupArn": "arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/arv-empty/e18aec59bae4c8b9"
    },
    "service": "elbv2",
    "status": "ok"
@@ -7694,6 +9283,13 @@
    "pages": [
     {
      "Rules": [
+      {
+       "Arn": "arn:aws:events:us-west-2:111122223333:rule/arv-alarm-router",
+       "EventBusName": "default",
+       "EventPattern": "{\"detail\":{\"alarmName\":[{\"prefix\":\"arv-rest-api-\"}]},\"detail-type\":[\"CloudWatch Alarm State Change\"],\"source\":[\"aws.cloudwatch\"]}",
+       "Name": "arv-alarm-router",
+       "State": "ENABLED"
+      },
       {
        "Arn": "arn:aws:events:us-west-2:111122223333:rule/arv-cron",
        "EventBusName": "default",
@@ -7728,8 +9324,29 @@
     {
      "Targets": [
       {
+       "Arn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/events/arv-pager",
+       "DeadLetterConfig": {
+        "Arn": "arn:aws:sqs:us-west-2:111122223333:arv-good-dlq"
+       },
+       "Id": "terraform-9z116hSEtUH7NwyTBUeJJd4o8K"
+      }
+     ]
+    }
+   ],
+   "params": {
+    "Rule": "arv-alarm-router"
+   },
+   "service": "events",
+   "status": "ok"
+  },
+  {
+   "operation": "list_targets_by_rule",
+   "pages": [
+    {
+     "Targets": [
+      {
        "Arn": "arn:aws:lambda:us-west-2:111122223333:function:arv-cron",
-       "Id": "terraform-wztrJpNVWQuKgGbe4DdBh3Ewfv"
+       "Id": "terraform-ycQibtL3EmkTgjvzOvpcLIWrV5"
       }
      ]
     }
@@ -7750,7 +9367,7 @@
        "DeadLetterConfig": {
         "Arn": "arn:aws:sqs:us-west-2:111122223333:arv-good-dlq"
        },
-       "Id": "terraform-cYuxOkyLVIA3Vy1V7nfnAEJJVq"
+       "Id": "terraform-uLFSHLFxOz6Vf3yM4Lbf53FlIC"
       }
      ]
     }
@@ -7768,7 +9385,7 @@
      "Targets": [
       {
        "Arn": "arn:aws:lambda:us-west-2:111122223333:function:arv-good",
-       "Id": "terraform-gN1SnTIqvLzIjK8ePuhhRht9SP",
+       "Id": "terraform-gdxaIojRUIygZ2QJPCQMbuOBgV",
        "RetryPolicy": {
         "MaximumEventAgeInSeconds": 60,
         "MaximumRetryAttempts": 0
@@ -7799,7 +9416,7 @@
    "pages": [
     {
      "Policy": "{\"Version\":\"2012-10-17\",\"Id\":\"default\",\"Statement\":[{\"Sid\":\"events-cron\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"events.amazonaws.com\"},\"Action\":\"lambda:InvokeFunction\",\"Resource\":\"arn:aws:lambda:us-west-2:111122223333:function:arv-cron\",\"Condition\":{\"ArnLike\":{\"AWS:SourceArn\":\"arn:aws:events:us-west-2:111122223333:rule/arv-cron\"}}}]}",
-     "RevisionId": "218d44af-a6a3-4b89-a973-17d86a9a32de"
+     "RevisionId": "022ef0e9-9538-4b96-b88f-abcdf6bff648"
     }
    ],
    "params": {
@@ -7857,7 +9474,7 @@
    "pages": [
     {
      "Policy": "{\"Version\":\"2012-10-17\",\"Id\":\"default\",\"Statement\":[{\"Sid\":\"events-good\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"events.amazonaws.com\"},\"Action\":\"lambda:InvokeFunction\",\"Resource\":\"arn:aws:lambda:us-west-2:111122223333:function:arv-good\",\"Condition\":{\"ArnLike\":{\"AWS:SourceArn\":\"arn:aws:events:us-west-2:111122223333:rule/arv-events-good\"}}},{\"Sid\":\"sns-alerts\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"sns.amazonaws.com\"},\"Action\":\"lambda:InvokeFunction\",\"Resource\":\"arn:aws:lambda:us-west-2:111122223333:function:arv-good\",\"Condition\":{\"ArnLike\":{\"AWS:SourceArn\":\"arn:aws:sns:us-west-2:111122223333:arv-alerts\"}}}]}",
-     "RevisionId": "10c2cea3-3958-48c3-80c3-f7b5ce3cafdb"
+     "RevisionId": "90a93699-a24f-4e53-ac59-b2a83803d129"
     }
    ],
    "params": {
@@ -7938,40 +9555,62 @@
     {
      "EventSourceMappings": [
       {
-       "BatchSize": 10,
-       "EventSourceArn": "arn:aws:sqs:us-west-2:111122223333:arv-orders",
-       "EventSourceMappingArn": "arn:aws:lambda:us-west-2:111122223333:event-source-mapping:dbdaec02-1899-47c2-bf6a-329bc875a0c2",
-       "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-worker",
+       "BatchSize": 100,
+       "BisectBatchOnFunctionError": false,
+       "DestinationConfig": {
+        "OnFailure": {}
+       },
+       "EventSourceArn": "arn:aws:dynamodb:us-west-2:111122223333:table/arv-stream-src/stream/2026-12-05T08:01:10.318",
+       "EventSourceMappingArn": "arn:aws:lambda:us-west-2:111122223333:event-source-mapping:b7185688-0bad-4698-b91e-48083f5c362b",
+       "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-failing",
        "FunctionResponseTypes": [],
-       "LastModified": "2026-12-04 18:07:53.637000+05:30",
+       "LastModified": "2026-12-05 13:38:00+05:30",
+       "LastProcessingResult": "PROBLEM: Function call failed",
        "MaximumBatchingWindowInSeconds": 0,
+       "MaximumRecordAgeInSeconds": -1,
+       "MaximumRetryAttempts": -1,
+       "ParallelizationFactor": 1,
+       "StartingPosition": "LATEST",
        "State": "Enabled",
-       "StateTransitionReason": "USER_INITIATED",
-       "UUID": "dbdaec02-1899-47c2-bf6a-329bc875a0c2"
-      },
-      {
-       "BatchSize": 10,
-       "EventSourceArn": "arn:aws:sqs:us-west-2:111122223333:arv-desk-jobs",
-       "EventSourceMappingArn": "arn:aws:lambda:us-west-2:111122223333:event-source-mapping:af6eaf88-d320-4c8e-a185-5b4d4a426bfd",
-       "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-desk-api",
-       "FunctionResponseTypes": [],
-       "LastModified": "2026-12-04 18:07:34.481000+05:30",
-       "MaximumBatchingWindowInSeconds": 0,
-       "State": "Enabled",
-       "StateTransitionReason": "USER_INITIATED",
-       "UUID": "af6eaf88-d320-4c8e-a185-5b4d4a426bfd"
+       "StateTransitionReason": "User action",
+       "TumblingWindowInSeconds": 0,
+       "UUID": "b7185688-0bad-4698-b91e-48083f5c362b"
       },
       {
        "BatchSize": 10,
        "EventSourceArn": "arn:aws:sqs:us-west-2:111122223333:arv-good-queue",
-       "EventSourceMappingArn": "arn:aws:lambda:us-west-2:111122223333:event-source-mapping:079ad4b7-4367-4a00-b21d-d020f91562a8",
+       "EventSourceMappingArn": "arn:aws:lambda:us-west-2:111122223333:event-source-mapping:8d96cceb-b60e-4443-9d5f-adda2344d2e4",
        "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-good",
        "FunctionResponseTypes": [],
-       "LastModified": "2026-12-04 18:07:55.813000+05:30",
+       "LastModified": "2026-12-05 13:33:07.666000+05:30",
        "MaximumBatchingWindowInSeconds": 0,
        "State": "Enabled",
        "StateTransitionReason": "USER_INITIATED",
-       "UUID": "079ad4b7-4367-4a00-b21d-d020f91562a8"
+       "UUID": "8d96cceb-b60e-4443-9d5f-adda2344d2e4"
+      },
+      {
+       "BatchSize": 10,
+       "EventSourceArn": "arn:aws:sqs:us-west-2:111122223333:arv-desk-jobs",
+       "EventSourceMappingArn": "arn:aws:lambda:us-west-2:111122223333:event-source-mapping:376b3a0d-31f2-4e1d-877b-1c39a762e761",
+       "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-desk-api",
+       "FunctionResponseTypes": [],
+       "LastModified": "2026-12-05 13:32:45.344000+05:30",
+       "MaximumBatchingWindowInSeconds": 0,
+       "State": "Enabled",
+       "StateTransitionReason": "USER_INITIATED",
+       "UUID": "376b3a0d-31f2-4e1d-877b-1c39a762e761"
+      },
+      {
+       "BatchSize": 10,
+       "EventSourceArn": "arn:aws:sqs:us-west-2:111122223333:arv-orders",
+       "EventSourceMappingArn": "arn:aws:lambda:us-west-2:111122223333:event-source-mapping:d07abce6-486b-4545-9382-9f928a3e7be9",
+       "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-worker",
+       "FunctionResponseTypes": [],
+       "LastModified": "2026-12-05 13:33:07.005000+05:30",
+       "MaximumBatchingWindowInSeconds": 0,
+       "State": "Enabled",
+       "StateTransitionReason": "USER_INITIATED",
+       "UUID": "d07abce6-486b-4545-9382-9f928a3e7be9"
       }
      ]
     }
@@ -8071,7 +9710,7 @@
         "OnSuccess": {}
        },
        "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-good:$LATEST",
-       "LastModified": "2026-12-04 18:07:36.966000+05:30",
+       "LastModified": "2026-12-05 13:32:53.545000+05:30",
        "MaximumRetryAttempts": 2
       }
      ]
@@ -8179,14 +9818,14 @@
        "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-good",
        "FunctionName": "arv-good",
        "Handler": "ok.handler",
-       "LastModified": "2026-12-04T12:36:48.904+0000",
+       "LastModified": "2026-12-05T08:02:17.072+0000",
        "LoggingConfig": {
         "LogFormat": "Text",
         "LogGroup": "/aws/lambda/arv-good"
        },
        "MemorySize": 128,
        "PackageType": "Zip",
-       "RevisionId": "287eb083-007e-488a-ac95-43fc707dee08",
+       "RevisionId": "5460dcce-c14b-4482-a1b9-4d9ab6e88b5e",
        "Role": "arn:aws:iam::111122223333:role/arv-fixture-fn",
        "Runtime": "python3.13",
        "SnapStart": {
@@ -8212,14 +9851,14 @@
        "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-orphan",
        "FunctionName": "arv-orphan",
        "Handler": "ok.handler",
-       "LastModified": "2026-12-04T12:37:17.604+0000",
+       "LastModified": "2026-12-05T08:02:38.447+0000",
        "LoggingConfig": {
         "LogFormat": "Text",
         "LogGroup": "/aws/lambda/arv-orphan"
        },
        "MemorySize": 128,
        "PackageType": "Zip",
-       "RevisionId": "7b5c42f9-7f58-4f1a-9a2f-197a7160044b",
+       "RevisionId": "ab511949-ddfa-4279-8334-0ce0050be822",
        "Role": "arn:aws:iam::111122223333:role/arv-fixture-fn",
        "Runtime": "python3.13",
        "SnapStart": {
@@ -8245,14 +9884,14 @@
        "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-dead-topic",
        "FunctionName": "arv-dead-topic",
        "Handler": "ok.handler",
-       "LastModified": "2026-12-04T12:36:41.779+0000",
+       "LastModified": "2026-12-05T08:03:06.979+0000",
        "LoggingConfig": {
         "LogFormat": "Text",
         "LogGroup": "/aws/lambda/arv-dead-topic"
        },
        "MemorySize": 128,
        "PackageType": "Zip",
-       "RevisionId": "73dbf7ab-77ef-486a-9258-5528d2b2442c",
+       "RevisionId": "4917ace6-d87e-427c-bcee-9d566205597c",
        "Role": "arn:aws:iam::111122223333:role/arv-fixture-fn",
        "Runtime": "python3.13",
        "SnapStart": {
@@ -8278,14 +9917,14 @@
        "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-failing",
        "FunctionName": "arv-failing",
        "Handler": "fail.handler",
-       "LastModified": "2026-12-04T12:38:00.678+0000",
+       "LastModified": "2026-12-05T08:02:24.206+0000",
        "LoggingConfig": {
         "LogFormat": "Text",
         "LogGroup": "/aws/lambda/arv-failing"
        },
        "MemorySize": 128,
        "PackageType": "Zip",
-       "RevisionId": "490ecc6b-06c4-41d7-b2a8-ba6f55145ada",
+       "RevisionId": "cc3b78b9-e473-4ab1-8893-a4fc966be146",
        "Role": "arn:aws:iam::111122223333:role/arv-fixture-fn",
        "Runtime": "python3.13",
        "SnapStart": {
@@ -8311,14 +9950,14 @@
        "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-cron",
        "FunctionName": "arv-cron",
        "Handler": "ok.handler",
-       "LastModified": "2026-12-04T12:37:10.463+0000",
+       "LastModified": "2026-12-05T08:02:45.607+0000",
        "LoggingConfig": {
         "LogFormat": "Text",
         "LogGroup": "/aws/lambda/arv-cron"
        },
        "MemorySize": 128,
        "PackageType": "Zip",
-       "RevisionId": "874b3b6d-c260-4667-8c52-44324d2d0f6a",
+       "RevisionId": "d2c81f29-7a5b-4bd8-9206-12cff956201f",
        "Role": "arn:aws:iam::111122223333:role/arv-fixture-fn",
        "Runtime": "python3.13",
        "SnapStart": {
@@ -8344,14 +9983,14 @@
        "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-no-retention",
        "FunctionName": "arv-no-retention",
        "Handler": "ok.handler",
-       "LastModified": "2026-12-04T12:37:03.347+0000",
+       "LastModified": "2026-12-05T08:02:52.765+0000",
        "LoggingConfig": {
         "LogFormat": "Text",
         "LogGroup": "/aws/lambda/arv-no-retention"
        },
        "MemorySize": 128,
        "PackageType": "Zip",
-       "RevisionId": "cc8abf69-17e8-407d-8b55-d4532a31ce08",
+       "RevisionId": "78b4f68d-4491-4299-87c2-0a1db20f4e04",
        "Role": "arn:aws:iam::111122223333:role/arv-fixture-fn",
        "Runtime": "python3.13",
        "SnapStart": {
@@ -8377,14 +10016,14 @@
        "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-desk-api",
        "FunctionName": "arv-desk-api",
        "Handler": "ok.handler",
-       "LastModified": "2026-12-04T12:36:34.559+0000",
+       "LastModified": "2026-12-05T08:01:48.234+0000",
        "LoggingConfig": {
         "LogFormat": "Text",
         "LogGroup": "/aws/lambda/arv-desk-api"
        },
        "MemorySize": 128,
        "PackageType": "Zip",
-       "RevisionId": "746c8f61-81af-4b3a-a6b6-4ece8f055820",
+       "RevisionId": "ae073d88-28ee-4348-b8dd-45f4bc694fc7",
        "Role": "arn:aws:iam::111122223333:role/arv-fixture-fn",
        "Runtime": "python3.13",
        "SnapStart": {
@@ -8410,14 +10049,14 @@
        "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-alarm-no-action",
        "FunctionName": "arv-alarm-no-action",
        "Handler": "ok.handler",
-       "LastModified": "2026-12-04T12:36:56.173+0000",
+       "LastModified": "2026-12-05T08:02:31.311+0000",
        "LoggingConfig": {
         "LogFormat": "Text",
         "LogGroup": "/aws/lambda/arv-alarm-no-action"
        },
        "MemorySize": 128,
        "PackageType": "Zip",
-       "RevisionId": "268b5aa4-4d09-463d-8377-397d8d480600",
+       "RevisionId": "7ea9ce1b-53c1-486f-a670-e56a0a5b111d",
        "Role": "arn:aws:iam::111122223333:role/arv-fixture-fn",
        "Runtime": "python3.13",
        "SnapStart": {
@@ -8443,14 +10082,14 @@
        "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-provisioned",
        "FunctionName": "arv-provisioned",
        "Handler": "ok.handler",
-       "LastModified": "2026-12-04T12:37:24.664+0000",
+       "LastModified": "2026-12-05T08:03:14.150+0000",
        "LoggingConfig": {
         "LogFormat": "Text",
         "LogGroup": "/aws/lambda/arv-provisioned"
        },
        "MemorySize": 128,
        "PackageType": "Zip",
-       "RevisionId": "7d5fad63-4037-42fa-8623-09f96b5759bb",
+       "RevisionId": "736dc681-4244-494d-ae96-dcdef59707c8",
        "Role": "arn:aws:iam::111122223333:role/arv-fixture-fn",
        "Runtime": "python3.13",
        "SnapStart": {
@@ -8476,14 +10115,14 @@
        "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-duration-only",
        "FunctionName": "arv-duration-only",
        "Handler": "ok.handler",
-       "LastModified": "2026-12-04T12:37:39.219+0000",
+       "LastModified": "2026-12-05T08:02:09.867+0000",
        "LoggingConfig": {
         "LogFormat": "Text",
         "LogGroup": "/aws/lambda/arv-duration-only"
        },
        "MemorySize": 128,
        "PackageType": "Zip",
-       "RevisionId": "01b9d815-ca5a-4508-9720-fbb9075fd5b0",
+       "RevisionId": "52cd91df-2bca-4114-a48a-bbedac33c31f",
        "Role": "arn:aws:iam::111122223333:role/arv-fixture-fn",
        "Runtime": "python3.13",
        "SnapStart": {
@@ -8509,14 +10148,14 @@
        "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-no-alarm",
        "FunctionName": "arv-no-alarm",
        "Handler": "ok.handler",
-       "LastModified": "2026-12-04T12:37:53.619+0000",
+       "LastModified": "2026-12-05T08:02:02.672+0000",
        "LoggingConfig": {
         "LogFormat": "Text",
         "LogGroup": "/aws/lambda/arv-no-alarm"
        },
        "MemorySize": 128,
        "PackageType": "Zip",
-       "RevisionId": "65c3a2c5-4aa5-4ba3-8fc7-720d71678923",
+       "RevisionId": "35101ae5-e9e4-4130-91d0-83873eb41549",
        "Role": "arn:aws:iam::111122223333:role/arv-fixture-fn",
        "Runtime": "python3.13",
        "SnapStart": {
@@ -8542,14 +10181,14 @@
        "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-old-runtime",
        "FunctionName": "arv-old-runtime",
        "Handler": "ok.handler",
-       "LastModified": "2026-12-04T12:37:31.948+0000",
+       "LastModified": "2026-12-05T08:01:55.381+0000",
        "LoggingConfig": {
         "LogFormat": "Text",
         "LogGroup": "/aws/lambda/arv-old-runtime"
        },
        "MemorySize": 128,
        "PackageType": "Zip",
-       "RevisionId": "bdb3c654-f71d-46a0-8939-f18b542507d7",
+       "RevisionId": "148c3e5e-85e3-40ae-9529-e4003f2d14b5",
        "Role": "arn:aws:iam::111122223333:role/arv-fixture-fn",
        "Runtime": "python3.9",
        "SnapStart": {
@@ -8575,14 +10214,14 @@
        "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-worker",
        "FunctionName": "arv-worker",
        "Handler": "fail.handler",
-       "LastModified": "2026-12-04T12:37:46.470+0000",
+       "LastModified": "2026-12-05T08:02:59.887+0000",
        "LoggingConfig": {
         "LogFormat": "Text",
         "LogGroup": "/aws/lambda/arv-worker"
        },
        "MemorySize": 128,
        "PackageType": "Zip",
-       "RevisionId": "77f195dc-6ace-4d18-90ae-cd4004376f25",
+       "RevisionId": "e3f2e67b-d295-4ed1-bc4a-d307f385231b",
        "Role": "arn:aws:iam::111122223333:role/arv-fixture-fn",
        "Runtime": "python3.13",
        "SnapStart": {
@@ -8754,7 +10393,7 @@
        "AllocatedProvisionedConcurrentExecutions": 10,
        "AvailableProvisionedConcurrentExecutions": 10,
        "FunctionArn": "arn:aws:lambda:us-west-2:111122223333:function:arv-provisioned:live",
-       "LastModified": "2026-12-04T12:37:38+0000",
+       "LastModified": "2026-12-05T08:03:23+0000",
        "RequestedProvisionedConcurrentExecutions": 10,
        "Status": "READY"
       }
@@ -8795,12 +10434,24 @@
        "logGroupName": "/aws/ecs/containerinsights/arv-good/performance",
        "metricFilterCount": 0,
        "retentionInDays": 1,
-       "storedBytes": 37364
+       "storedBytes": 114631
+      },
+      {
+       "arn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/events/arv-pager:*",
+       "bearerTokenAuthenticationEnabled": false,
+       "creationTime": 1796457665631,
+       "deletionProtectionEnabled": false,
+       "logGroupArn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/events/arv-pager",
+       "logGroupClass": "STANDARD",
+       "logGroupName": "/aws/events/arv-pager",
+       "metricFilterCount": 0,
+       "retentionInDays": 1,
+       "storedBytes": 0
       },
       {
        "arn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-alarm-no-action:*",
        "bearerTokenAuthenticationEnabled": false,
-       "creationTime": 1796387783929,
+       "creationTime": 1796457693987,
        "deletionProtectionEnabled": false,
        "logGroupArn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-alarm-no-action",
        "logGroupClass": "STANDARD",
@@ -8812,7 +10463,7 @@
       {
        "arn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-cron:*",
        "bearerTokenAuthenticationEnabled": false,
-       "creationTime": 1796387786302,
+       "creationTime": 1796457691536,
        "deletionProtectionEnabled": false,
        "logGroupArn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-cron",
        "logGroupClass": "STANDARD",
@@ -8824,7 +10475,7 @@
       {
        "arn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-dead-topic:*",
        "bearerTokenAuthenticationEnabled": false,
-       "creationTime": 1796387788374,
+       "creationTime": 1796457692668,
        "deletionProtectionEnabled": false,
        "logGroupArn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-dead-topic",
        "logGroupClass": "STANDARD",
@@ -8836,7 +10487,7 @@
       {
        "arn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-desk-api:*",
        "bearerTokenAuthenticationEnabled": false,
-       "creationTime": 1796387777841,
+       "creationTime": 1796457666754,
        "deletionProtectionEnabled": false,
        "logGroupArn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-desk-api",
        "logGroupClass": "STANDARD",
@@ -8847,7 +10498,7 @@
       {
        "arn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-duration-only:*",
        "bearerTokenAuthenticationEnabled": false,
-       "creationTime": 1796387781801,
+       "creationTime": 1796457694815,
        "deletionProtectionEnabled": false,
        "logGroupArn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-duration-only",
        "logGroupClass": "STANDARD",
@@ -8859,7 +10510,7 @@
       {
        "arn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-failing:*",
        "bearerTokenAuthenticationEnabled": false,
-       "creationTime": 1796387782866,
+       "creationTime": 1796457693730,
        "deletionProtectionEnabled": false,
        "logGroupArn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-failing",
        "logGroupClass": "STANDARD",
@@ -8871,7 +10522,7 @@
       {
        "arn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-good:*",
        "bearerTokenAuthenticationEnabled": false,
-       "creationTime": 1796387788395,
+       "creationTime": 1796457691246,
        "deletionProtectionEnabled": false,
        "logGroupArn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-good",
        "logGroupClass": "STANDARD",
@@ -8883,7 +10534,7 @@
       {
        "arn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-no-alarm:*",
        "bearerTokenAuthenticationEnabled": false,
-       "creationTime": 1796387788375,
+       "creationTime": 1796457693563,
        "deletionProtectionEnabled": false,
        "logGroupArn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-no-alarm",
        "logGroupClass": "STANDARD",
@@ -8901,12 +10552,12 @@
        "logGroupClass": "STANDARD",
        "logGroupName": "/aws/lambda/arv-no-retention",
        "metricFilterCount": 0,
-       "storedBytes": 526
+       "storedBytes": 2620
       },
       {
        "arn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-old-runtime:*",
        "bearerTokenAuthenticationEnabled": false,
-       "creationTime": 1796387784974,
+       "creationTime": 1796457692944,
        "deletionProtectionEnabled": false,
        "logGroupArn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-old-runtime",
        "logGroupClass": "STANDARD",
@@ -8918,7 +10569,7 @@
       {
        "arn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-orphan:*",
        "bearerTokenAuthenticationEnabled": false,
-       "creationTime": 1796387787771,
+       "creationTime": 1796457692484,
        "deletionProtectionEnabled": false,
        "logGroupArn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-orphan",
        "logGroupClass": "STANDARD",
@@ -8930,7 +10581,7 @@
       {
        "arn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-provisioned:*",
        "bearerTokenAuthenticationEnabled": false,
-       "creationTime": 1796387786027,
+       "creationTime": 1796457694938,
        "deletionProtectionEnabled": false,
        "logGroupArn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-provisioned",
        "logGroupClass": "STANDARD",
@@ -8942,7 +10593,7 @@
       {
        "arn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-worker:*",
        "bearerTokenAuthenticationEnabled": false,
-       "creationTime": 1796387787552,
+       "creationTime": 1796457694096,
        "deletionProtectionEnabled": false,
        "logGroupArn": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-worker",
        "logGroupClass": "STANDARD",
@@ -8954,7 +10605,7 @@
       {
        "arn": "arn:aws:logs:us-west-2:111122223333:log-group:/ecs/arv-good-svc:*",
        "bearerTokenAuthenticationEnabled": false,
-       "creationTime": 1796387763057,
+       "creationTime": 1796457678350,
        "deletionProtectionEnabled": false,
        "logGroupArn": "arn:aws:logs:us-west-2:111122223333:log-group:/ecs/arv-good-svc",
        "logGroupClass": "STANDARD",
@@ -8985,7 +10636,7 @@
    "operation": "get_resources",
    "pages": [
     {
-     "PaginationToken": "AgV42d22gwQZRsR0lEf3r0VI02bOAO/bVJE8qkeke9Wi0HgAXwABABVhd3MtY3J5cHRvLXB1YmxpYy1rZXkAREE2clh3U1FVRFArMjZweVA3VVhRd3dQNEpqbVRPVGpnNzJiU2doWDUzVnlxaXg4RFFHczluUXh1V0VaMUVFZDg4dz09AAEAB2F3cy1rbXMAS2Fybjphd3M6a21zOnVzLXdlc3QtMjo4OTE1ODUwOTY1ODA6a2V5L2FhY2U0NDI1LTI4OWUtNGQ4Zi1hMGUwLTNmYjViNTIzZmE1MQC4AQIBAHi4slxnmUs6Wl9e2y7fzPBs234XqUcJh0XIVnMpwCCkPwH05JKR8dyn7ynrLIx7P65yAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMaBnD2qOUn0qHbYG5AgEQgDvC5GJZUhMJLpFvC4smoKvTOwJPC/Alm07w1G9IeIXu8MBWr2rPiFneRhDgIsuHkbGyDb1wlSsnt/Ma3QIAABAAjrDXQcaAT3hZazgSO+Xye9uTwfl3Q1efxcod3OF8a28qGLchFqWeP8ah0J/6PGIx/////wAAAAEAAAAAAAAAAAAAAAEAAAFCshscLqUG4hp9UksbkIt+K2ZEkL7YIQZlpZG+wSjKCBlAo+S9piG/K+2/Dd0pFE4I+UqnzJgYSPjsDOEJT9s8RNuyBmrKRbZdx5psFa35B3kmUAaNJibChwerlgZBiwY2/LchvuM5i3vIlk+AEB6BuyHlxMA3v2DF3wd99FhlxL7nBK1ShxMM5CiFbhQaYlddiXzl80vsx6fUTqjTe00LdZ57HRA1Sdlhtcq8ratH2FPHg73wc2ypgEAOI7KMw5dx8uUz4sb3DsOioad/zqRbaA2WYmUUkPidYRm4NQrJVP+fhHldLYc2B49h+uW9qz/oiYUwHvZoYf8fcigD6AXISfz+Xg8/KhCOV8NZELEtU20D/1RtfaVPJ3td2Kx/bb+Ep8EL+KA4+V4Kqmt6i/lYxJh7PlHCVdfn+jLu6nqc7jXMg1LYyHckZKXXj4jm/2WNYMoAZzBlAjAtY27q2sq84g+oqGQm55k5HX2o2eKY0pFiA8OfQdt2LlknE1KacfDVOwhejYXDGtcCMQCKYcyNoKlYYbuo8O/NBe3loIeYm9Bnw8Svpok6h1Z0n3VouJUzhsYvwj+f7ZDAZYM=",
+     "PaginationToken": "AgV43LU1HZU22npyiFM8o40cx/7b4IWSdz9wkZKWK6YS0ngAXwABABVhd3MtY3J5cHRvLXB1YmxpYy1rZXkAREExNVRmdTljVVlHYUlNbmlqcUhHcmxxMVJ3QTBEM2pYUElLYW0yT09wdk5RY2RIaGNGNWd6eVVqZm5HR2ZlbmZMZz09AAEAB2F3cy1rbXMAS2Fybjphd3M6a21zOnVzLXdlc3QtMjo4OTE1ODUwOTY1ODA6a2V5L2FhY2U0NDI1LTI4OWUtNGQ4Zi1hMGUwLTNmYjViNTIzZmE1MQC4AQIBAHi4slxnmUs6Wl9e2y7fzPBs234XqUcJh0XIVnMpwCCkPwHR47YoNTRX5qn15bFOcVc8AAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMqwGEwMHtUy91GGp4AgEQgDuSKx1eHmvcmtdLqwIrAU6exRUGco9iwM39EelDdNK/prruSfArBBXis+5naYgVf1l+YVxzTs8KtPvgQgIAABAA6TRimAPiadDVaTPvc3GJdeP+lxybuXg0E1lsGq2pyQzCOwztEscflEUHYpDJBp1R/////wAAAAEAAAAAAAAAAAAAAAEAAAFCjUnVyye7uKTUMUZhQpkGC3IjRlkmHvoeKLJyM5e/HOpPPrWnKGZCQt5Y9CClorRiwVJdEF2jT2QaIoXt5uCwOMFJ0eVZO1SccIsD0vjASYRL78NgvQAtcBIFOjQC8wY3pmndm8zhCYvhWXjcKhl2r7Kl8m0ejlP3ptu5/QDZVz3djanGusGfK2JWZjqbBH0/6donJCvn70JtDxg00o5IG6PkMHJcFyMVvz0rchhSUVsVpPYjEAJfXIK71+q6NJ/4TnSjOBg7Svkvwvw+EXqm0CMOM/jpt4MfN0RrSVlH/hZCK5xmuykMstWFwJL7IqVwMT3usIQmkJHKtlHva5SweJFZGs2Edrni7fyOWG7Zb30/ZJpz5tmrDEZU8BukgR1Z7RhqeCOP/cG8c9j9mIuyMMtgAN+8MuMMnQlPOxOROqXLJXd5CRkzjmC6naEIX3KIonkAZzBlAjEA2Puyh9DHABzgOoT1tIFnACotLPuVv19xDf1y2TFlUxRdGi0npzu35NkXYcJZ3DSqAjApB0Jqonfacz00Dimp9pZK6zCTzYkC7jKrnvwtFwUm3ZvlX87ll9s+6ksRVekYzIE=",
      "ResourceTagMappingList": [
       {
        "ResourceARN": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-good-errors",
@@ -8993,19 +10644,6 @@
         {
          "Key": "review-fixture",
          "Value": "account-review"
-        }
-       ]
-      },
-      {
-       "ResourceARN": "arn:aws:ec2:us-west-2:111122223333:volume/vol-052189ec1ef63c2d8",
-       "Tags": [
-        {
-         "Key": "review-fixture",
-         "Value": "account-review"
-        },
-        {
-         "Key": "Name",
-         "Value": "arv-idle-volume"
         }
        ]
       },
@@ -9019,7 +10657,7 @@
        ]
       },
       {
-       "ResourceARN": "arn:aws:lambda:us-west-2:111122223333:event-source-mapping:dbdaec02-1899-47c2-bf6a-329bc875a0c2",
+       "ResourceARN": "arn:aws:lambda:us-west-2:111122223333:function:arv-worker",
        "Tags": [
         {
          "Key": "review-fixture",
@@ -9028,7 +10666,7 @@
        ]
       },
       {
-       "ResourceARN": "arn:aws:lambda:us-west-2:111122223333:function:arv-worker",
+       "ResourceARN": "arn:aws:dynamodb:us-west-2:111122223333:table/arv-stream-src",
        "Tags": [
         {
          "Key": "review-fixture",
@@ -9113,29 +10751,16 @@
        ]
       },
       {
-       "ResourceARN": "arn:aws:ec2:us-west-2:111122223333:elastic-ip/eipalloc-0cdb1dc11fded47af",
+       "ResourceARN": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-alarm-router-failed",
        "Tags": [
         {
          "Key": "review-fixture",
          "Value": "account-review"
-        },
-        {
-         "Key": "Name",
-         "Value": "arv-idle-eip"
         }
        ]
       },
       {
        "ResourceARN": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep-logged:1",
-       "Tags": [
-        {
-         "Key": "review-fixture",
-         "Value": "account-review"
-        }
-       ]
-      },
-      {
-       "ResourceARN": "arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/arv-lb-idle/b5a34b1683737a95",
        "Tags": [
         {
          "Key": "review-fixture",
@@ -9180,7 +10805,7 @@
        ]
       },
       {
-       "ResourceARN": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-good-dlq-depth",
+       "ResourceARN": "arn:aws:apigateway:us-west-2::/restapis/bt3djanzdl/stages/prod",
        "Tags": [
         {
          "Key": "review-fixture",
@@ -9189,15 +10814,11 @@
        ]
       },
       {
-       "ResourceARN": "arn:aws:ec2:us-west-2:111122223333:volume/vol-08f5ba47e5d76fe88",
+       "ResourceARN": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-good-dlq-depth",
        "Tags": [
         {
          "Key": "review-fixture",
          "Value": "account-review"
-        },
-        {
-         "Key": "Name",
-         "Value": "arv-idle-volume"
         }
        ]
       },
@@ -9256,7 +10877,7 @@
        ]
       },
       {
-       "ResourceARN": "arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/arv-empty/dde9a792bc9fe3e4",
+       "ResourceARN": "arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/arv-lb-empty/62b849c4e04b9dae",
        "Tags": [
         {
          "Key": "review-fixture",
@@ -9345,12 +10966,8 @@
        ]
       },
       {
-       "ResourceARN": "arn:aws:connect:us-west-2:111122223333:instance/5ed3d647-a87b-40a1-9f5d-33be32e6ea0e",
+       "ResourceARN": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep:6",
        "Tags": [
-        {
-         "Key": "Project",
-         "Value": "arv-desk"
-        },
         {
          "Key": "review-fixture",
          "Value": "account-review"
@@ -9398,7 +11015,7 @@
        ]
       },
       {
-       "ResourceARN": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-no-retention-errors",
+       "ResourceARN": "arn:aws:apigateway:us-west-2::/apis/v9nk7gvyi9/stages/$default",
        "Tags": [
         {
          "Key": "review-fixture",
@@ -9407,7 +11024,7 @@
        ]
       },
       {
-       "ResourceARN": "arn:aws:lambda:us-west-2:111122223333:event-source-mapping:079ad4b7-4367-4a00-b21d-d020f91562a8",
+       "ResourceARN": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-no-retention-errors",
        "Tags": [
         {
          "Key": "review-fixture",
@@ -9418,6 +11035,28 @@
       {
        "ResourceARN": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/arv-dead-topic",
        "Tags": [
+        {
+         "Key": "review-fixture",
+         "Value": "account-review"
+        }
+       ]
+      },
+      {
+       "ResourceARN": "arn:aws:states:us-west-2:111122223333:stateMachine:arv-flow-good",
+       "Tags": [
+        {
+         "Key": "review-fixture",
+         "Value": "account-review"
+        }
+       ]
+      },
+      {
+       "ResourceARN": "arn:aws:cloudformation:us-west-2:111122223333:stack/arv-desk-stack/05af1110-f082-11f1-89e8-062e3fcbf803",
+       "Tags": [
+        {
+         "Key": "Project",
+         "Value": "arv-desk"
+        },
         {
          "Key": "review-fixture",
          "Value": "account-review"
@@ -9452,7 +11091,39 @@
        ]
       },
       {
+       "ResourceARN": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep-logged:5",
+       "Tags": [
+        {
+         "Key": "review-fixture",
+         "Value": "account-review"
+        }
+       ]
+      },
+      {
        "ResourceARN": "arn:aws:sqs:us-west-2:111122223333:arv-no-dlq",
+       "Tags": [
+        {
+         "Key": "review-fixture",
+         "Value": "account-review"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "PaginationToken": "",
+     "ResourceTagMappingList": [
+      {
+       "ResourceARN": "arn:aws:apigateway:us-west-2::/apis/v9nk7gvyi9",
+       "Tags": [
+        {
+         "Key": "review-fixture",
+         "Value": "account-review"
+        }
+       ]
+      },
+      {
+       "ResourceARN": "arn:aws:cloudformation:us-west-2:111122223333:stack/arv-stack/06e5bc50-f082-11f1-9637-0affdcfb7955",
        "Tags": [
         {
          "Key": "review-fixture",
@@ -9468,19 +11139,10 @@
          "Value": "account-review"
         }
        ]
-      }
-     ]
-    },
-    {
-     "PaginationToken": "",
-     "ResourceTagMappingList": [
+      },
       {
-       "ResourceARN": "arn:aws:cloudformation:us-west-2:111122223333:stack/arv-desk-stack/435e6040-efdf-11f1-aaa5-06ffe0760c59",
+       "ResourceARN": "arn:aws:states:us-west-2:111122223333:stateMachine:arv-flow-failing",
        "Tags": [
-        {
-         "Key": "Project",
-         "Value": "arv-desk"
-        },
         {
          "Key": "review-fixture",
          "Value": "account-review"
@@ -9506,7 +11168,7 @@
        ]
       },
       {
-       "ResourceARN": "arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/arv-lb-empty/831aaaa1b12e8c68",
+       "ResourceARN": "arn:aws:events:us-west-2:111122223333:rule/arv-events-refused",
        "Tags": [
         {
          "Key": "review-fixture",
@@ -9515,7 +11177,16 @@
        ]
       },
       {
-       "ResourceARN": "arn:aws:events:us-west-2:111122223333:rule/arv-events-refused",
+       "ResourceARN": "arn:aws:lambda:us-west-2:111122223333:event-source-mapping:d07abce6-486b-4545-9382-9f928a3e7be9",
+       "Tags": [
+        {
+         "Key": "review-fixture",
+         "Value": "account-review"
+        }
+       ]
+      },
+      {
+       "ResourceARN": "arn:aws:lambda:us-west-2:111122223333:event-source-mapping:b7185688-0bad-4698-b91e-48083f5c362b",
        "Tags": [
         {
          "Key": "review-fixture",
@@ -9542,7 +11213,34 @@
        ]
       },
       {
+       "ResourceARN": "arn:aws:apigateway:us-west-2::/restapis/bt3djanzdl",
+       "Tags": [
+        {
+         "Key": "review-fixture",
+         "Value": "account-review"
+        }
+       ]
+      },
+      {
+       "ResourceARN": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-flow-good-failed",
+       "Tags": [
+        {
+         "Key": "review-fixture",
+         "Value": "account-review"
+        }
+       ]
+      },
+      {
        "ResourceARN": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-duration-only-duration",
+       "Tags": [
+        {
+         "Key": "review-fixture",
+         "Value": "account-review"
+        }
+       ]
+      },
+      {
+       "ResourceARN": "arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/arv-lb-idle/47428559e1488f72",
        "Tags": [
         {
          "Key": "review-fixture",
@@ -9587,6 +11285,33 @@
        ]
       },
       {
+       "ResourceARN": "arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/arv-lb-empty/62b849c4e04b9dae/13018bb87c747662",
+       "Tags": [
+        {
+         "Key": "review-fixture",
+         "Value": "account-review"
+        }
+       ]
+      },
+      {
+       "ResourceARN": "arn:aws:events:us-west-2:111122223333:rule/arv-alarm-router",
+       "Tags": [
+        {
+         "Key": "review-fixture",
+         "Value": "account-review"
+        }
+       ]
+      },
+      {
+       "ResourceARN": "arn:aws:logs:us-west-2:111122223333:log-group:/aws/events/arv-pager",
+       "Tags": [
+        {
+         "Key": "review-fixture",
+         "Value": "account-review"
+        }
+       ]
+      },
+      {
        "ResourceARN": "arn:aws:sqs:us-west-2:111122223333:arv-good-queue",
        "Tags": [
         {
@@ -9605,7 +11330,7 @@
        ]
       },
       {
-       "ResourceARN": "arn:aws:cloudformation:us-west-2:111122223333:stack/arv-stack/440611f0-efdf-11f1-a90e-0afdcf82b8a7",
+       "ResourceARN": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-events-good-failed",
        "Tags": [
         {
          "Key": "review-fixture",
@@ -9614,7 +11339,7 @@
        ]
       },
       {
-       "ResourceARN": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-events-good-failed",
+       "ResourceARN": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-flow-good-composite",
        "Tags": [
         {
          "Key": "review-fixture",
@@ -9650,7 +11375,7 @@
        ]
       },
       {
-       "ResourceARN": "arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/arv-lb-empty/831aaaa1b12e8c68/adcbfb51894a5e34",
+       "ResourceARN": "arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/arv-empty/e18aec59bae4c8b9",
        "Tags": [
         {
          "Key": "review-fixture",
@@ -9686,20 +11411,15 @@
        ]
       },
       {
-       "ResourceARN": "arn:aws:ec2:us-west-2:111122223333:security-group/sg-0568ac18db26bc91d",
+       "ResourceARN": "arn:aws:ec2:us-west-2:111122223333:elastic-ip/eipalloc-0ef1728e42d887ad7",
        "Tags": [
         {
          "Key": "review-fixture",
          "Value": "account-review"
-        }
-       ]
-      },
-      {
-       "ResourceARN": "arn:aws:lambda:us-west-2:111122223333:event-source-mapping:af6eaf88-d320-4c8e-a185-5b4d4a426bfd",
-       "Tags": [
+        },
         {
-         "Key": "review-fixture",
-         "Value": "account-review"
+         "Key": "Name",
+         "Value": "arv-idle-eip"
         }
        ]
       },
@@ -9740,6 +11460,19 @@
        ]
       },
       {
+       "ResourceARN": "arn:aws:ec2:us-west-2:111122223333:volume/vol-0cee29f49aaca3315",
+       "Tags": [
+        {
+         "Key": "review-fixture",
+         "Value": "account-review"
+        },
+        {
+         "Key": "Name",
+         "Value": "arv-idle-volume"
+        }
+       ]
+      },
+      {
        "ResourceARN": "arn:aws:lambda:us-west-2:111122223333:function:arv-desk-api",
        "Tags": [
         {
@@ -9762,7 +11495,25 @@
        ]
       },
       {
+       "ResourceARN": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-rest-api-5xx",
+       "Tags": [
+        {
+         "Key": "review-fixture",
+         "Value": "account-review"
+        }
+       ]
+      },
+      {
        "ResourceARN": "arn:aws:cloudwatch:us-west-2:111122223333:alarm:arv-alarm-no-action-errors",
+       "Tags": [
+        {
+         "Key": "review-fixture",
+         "Value": "account-review"
+        }
+       ]
+      },
+      {
+       "ResourceARN": "arn:aws:ec2:us-west-2:111122223333:security-group/sg-07a5de910ed1bd2b3",
        "Tags": [
         {
          "Key": "review-fixture",
@@ -9781,6 +11532,24 @@
       },
       {
        "ResourceARN": "arn:aws:ecs:us-west-2:111122223333:task-definition/arv-sleep-logged:4",
+       "Tags": [
+        {
+         "Key": "review-fixture",
+         "Value": "account-review"
+        }
+       ]
+      },
+      {
+       "ResourceARN": "arn:aws:lambda:us-west-2:111122223333:event-source-mapping:376b3a0d-31f2-4e1d-877b-1c39a762e761",
+       "Tags": [
+        {
+         "Key": "review-fixture",
+         "Value": "account-review"
+        }
+       ]
+      },
+      {
+       "ResourceARN": "arn:aws:lambda:us-west-2:111122223333:event-source-mapping:8d96cceb-b60e-4443-9d5f-adda2344d2e4",
        "Tags": [
         {
          "Key": "review-fixture",
@@ -9924,12 +11693,12 @@
      "Buckets": [
       {
        "BucketArn": "arn:aws:s3:::arv-good-111122223333",
-       "CreationDate": "2026-12-04 12:36:32+00:00",
+       "CreationDate": "2026-12-05 08:01:39+00:00",
        "Name": "arv-good-111122223333"
       },
       {
        "BucketArn": "arn:aws:s3:::arv-no-lifecycle-111122223333",
-       "CreationDate": "2026-12-04 12:36:31+00:00",
+       "CreationDate": "2026-12-05 08:01:40+00:00",
        "Name": "arv-no-lifecycle-111122223333"
       }
      ]
@@ -9968,7 +11737,7 @@
        "Endpoint": "arn:aws:lambda:us-west-2:111122223333:function:arv-good",
        "Owner": "111122223333",
        "Protocol": "lambda",
-       "SubscriptionArn": "arn:aws:sns:us-west-2:111122223333:arv-alerts:12e28dbc-b9e5-4700-9738-e7d77ac89904",
+       "SubscriptionArn": "arn:aws:sns:us-west-2:111122223333:arv-alerts:b3e89cae-c0ae-4f16-b22a-1d9faa1642a3",
        "TopicArn": "arn:aws:sns:us-west-2:111122223333:arv-alerts"
       }
      ]
@@ -10019,9 +11788,9 @@
       "ApproximateNumberOfMessages": "0",
       "ApproximateNumberOfMessagesDelayed": "0",
       "ApproximateNumberOfMessagesNotVisible": "0",
-      "CreatedTimestamp": "1796387793",
+      "CreatedTimestamp": "1796457704",
       "DelaySeconds": "0",
-      "LastModifiedTimestamp": "1796387793",
+      "LastModifiedTimestamp": "1796457704",
       "MaximumMessageSize": "262144",
       "MessageRetentionPeriod": "345600",
       "QueueArn": "arn:aws:sqs:us-west-2:111122223333:arv-desk-jobs",
@@ -10049,9 +11818,9 @@
       "ApproximateNumberOfMessages": "0",
       "ApproximateNumberOfMessagesDelayed": "0",
       "ApproximateNumberOfMessagesNotVisible": "0",
-      "CreatedTimestamp": "1796387762",
+      "CreatedTimestamp": "1796457665",
       "DelaySeconds": "0",
-      "LastModifiedTimestamp": "1796387762",
+      "LastModifiedTimestamp": "1796457665",
       "MaximumMessageSize": "262144",
       "MessageRetentionPeriod": "345600",
       "QueueArn": "arn:aws:sqs:us-west-2:111122223333:arv-desk-jobs-dlq",
@@ -10078,9 +11847,9 @@
       "ApproximateNumberOfMessages": "0",
       "ApproximateNumberOfMessagesDelayed": "0",
       "ApproximateNumberOfMessagesNotVisible": "0",
-      "CreatedTimestamp": "1796387761",
+      "CreatedTimestamp": "1796457666",
       "DelaySeconds": "0",
-      "LastModifiedTimestamp": "1796387761",
+      "LastModifiedTimestamp": "1796457666",
       "MaximumMessageSize": "262144",
       "MessageRetentionPeriod": "345600",
       "QueueArn": "arn:aws:sqs:us-west-2:111122223333:arv-desk-legacy",
@@ -10107,9 +11876,9 @@
       "ApproximateNumberOfMessages": "0",
       "ApproximateNumberOfMessagesDelayed": "0",
       "ApproximateNumberOfMessagesNotVisible": "0",
-      "CreatedTimestamp": "1796387764",
+      "CreatedTimestamp": "1796457668",
       "DelaySeconds": "0",
-      "LastModifiedTimestamp": "1796387764",
+      "LastModifiedTimestamp": "1796457668",
       "MaximumMessageSize": "1048576",
       "MessageRetentionPeriod": "345600",
       "QueueArn": "arn:aws:sqs:us-west-2:111122223333:arv-desk-stack-queue",
@@ -10136,9 +11905,9 @@
       "ApproximateNumberOfMessages": "0",
       "ApproximateNumberOfMessagesDelayed": "0",
       "ApproximateNumberOfMessagesNotVisible": "0",
-      "CreatedTimestamp": "1796387778",
+      "CreatedTimestamp": "1796457683",
       "DelaySeconds": "0",
-      "LastModifiedTimestamp": "1796387778",
+      "LastModifiedTimestamp": "1796457683",
       "MaximumMessageSize": "262144",
       "MessageRetentionPeriod": "345600",
       "QueueArn": "arn:aws:sqs:us-west-2:111122223333:arv-good-dlq",
@@ -10165,9 +11934,9 @@
       "ApproximateNumberOfMessages": "0",
       "ApproximateNumberOfMessagesDelayed": "0",
       "ApproximateNumberOfMessagesNotVisible": "0",
-      "CreatedTimestamp": "1796387848",
+      "CreatedTimestamp": "1796457760",
       "DelaySeconds": "0",
-      "LastModifiedTimestamp": "1796387848",
+      "LastModifiedTimestamp": "1796457760",
       "MaximumMessageSize": "262144",
       "MessageRetentionPeriod": "345600",
       "QueueArn": "arn:aws:sqs:us-west-2:111122223333:arv-good-queue",
@@ -10195,9 +11964,9 @@
       "ApproximateNumberOfMessages": "0",
       "ApproximateNumberOfMessagesDelayed": "0",
       "ApproximateNumberOfMessagesNotVisible": "0",
-      "CreatedTimestamp": "1796387781",
+      "CreatedTimestamp": "1796457679",
       "DelaySeconds": "0",
-      "LastModifiedTimestamp": "1796387781",
+      "LastModifiedTimestamp": "1796457679",
       "MaximumMessageSize": "262144",
       "MessageRetentionPeriod": "345600",
       "QueueArn": "arn:aws:sqs:us-west-2:111122223333:arv-idle-queue",
@@ -10224,9 +11993,9 @@
       "ApproximateNumberOfMessages": "3",
       "ApproximateNumberOfMessagesDelayed": "0",
       "ApproximateNumberOfMessagesNotVisible": "0",
-      "CreatedTimestamp": "1796387761",
+      "CreatedTimestamp": "1796457683",
       "DelaySeconds": "0",
-      "LastModifiedTimestamp": "1796387761",
+      "LastModifiedTimestamp": "1796457683",
       "MaximumMessageSize": "262144",
       "MessageRetentionPeriod": "345600",
       "QueueArn": "arn:aws:sqs:us-west-2:111122223333:arv-no-dlq",
@@ -10253,9 +12022,9 @@
       "ApproximateNumberOfMessages": "0",
       "ApproximateNumberOfMessagesDelayed": "0",
       "ApproximateNumberOfMessagesNotVisible": "0",
-      "CreatedTimestamp": "1796387791",
+      "CreatedTimestamp": "1796457705",
       "DelaySeconds": "0",
-      "LastModifiedTimestamp": "1796387791",
+      "LastModifiedTimestamp": "1796457705",
       "MaximumMessageSize": "262144",
       "MessageRetentionPeriod": "345600",
       "QueueArn": "arn:aws:sqs:us-west-2:111122223333:arv-orders",
@@ -10283,9 +12052,9 @@
       "ApproximateNumberOfMessages": "3",
       "ApproximateNumberOfMessagesDelayed": "0",
       "ApproximateNumberOfMessagesNotVisible": "0",
-      "CreatedTimestamp": "1796387761",
+      "CreatedTimestamp": "1796457668",
       "DelaySeconds": "0",
-      "LastModifiedTimestamp": "1796387761",
+      "LastModifiedTimestamp": "1796457668",
       "MaximumMessageSize": "262144",
       "MessageRetentionPeriod": "345600",
       "QueueArn": "arn:aws:sqs:us-west-2:111122223333:arv-orders-dlq",
@@ -10312,9 +12081,9 @@
       "ApproximateNumberOfMessages": "0",
       "ApproximateNumberOfMessagesDelayed": "0",
       "ApproximateNumberOfMessagesNotVisible": "0",
-      "CreatedTimestamp": "1796387765",
+      "CreatedTimestamp": "1796457670",
       "DelaySeconds": "0",
-      "LastModifiedTimestamp": "1796387765",
+      "LastModifiedTimestamp": "1796457670",
       "MaximumMessageSize": "1048576",
       "MessageRetentionPeriod": "345600",
       "QueueArn": "arn:aws:sqs:us-west-2:111122223333:arv-stack-queue",
@@ -10357,6 +12126,30 @@
    "status": "ok"
   },
   {
+   "operation": "list_state_machines",
+   "pages": [
+    {
+     "stateMachines": [
+      {
+       "creationDate": "2026-12-05 13:31:43.008000+05:30",
+       "name": "arv-flow-failing",
+       "stateMachineArn": "arn:aws:states:us-west-2:111122223333:stateMachine:arv-flow-failing",
+       "type": "STANDARD"
+      },
+      {
+       "creationDate": "2026-12-05 13:31:43.180000+05:30",
+       "name": "arv-flow-good",
+       "stateMachineArn": "arn:aws:states:us-west-2:111122223333:stateMachine:arv-flow-good",
+       "type": "STANDARD"
+      }
+     ]
+    }
+   ],
+   "params": {},
+   "service": "stepfunctions",
+   "status": "ok"
+  },
+  {
    "operation": "get_caller_identity",
    "pages": [
     {
@@ -10370,7 +12163,7 @@
    "status": "ok"
   }
  ],
- "collected_at": "2026-12-04T12:50:00+00:00",
+ "collected_at": "2026-12-05T08:13:00+00:00",
  "region": "us-west-2",
  "schema": 1,
  "tools": {

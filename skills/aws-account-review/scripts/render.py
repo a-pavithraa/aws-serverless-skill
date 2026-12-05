@@ -22,7 +22,7 @@ TIERS = {
 }
 ORDER = (1, 2, 3, 4, 5, 0)
 FAILURES = {"LAMBDA_ERRORS", "LAMBDA_THROTTLES", "SQS_MESSAGE_AGE", "DLQ_HAS_MESSAGES", "ECS_UNSTABLE", "ELB_NO_HEALTHY_TARGET",
-            "EVENTS_FAILED", "CONNECT_FAILURES"}
+            "EVENTS_FAILED", "CONNECT_FAILURES", "SFN_FAILED", "APIGW_5XX", "STREAM_ITERATOR_AGE"}
 
 ACTIONS = {
     "LAMBDA_ERRORS": "Find out why these functions fail",
@@ -31,6 +31,12 @@ ACTIONS = {
     "ECS_UNSTABLE": "Fix services running below their desired count",
     "EVENTS_FAILED": "Find why EventBridge rules could not deliver",
     "CONNECT_FAILURES": "Find why the contact center rejected calls or a flow failed",
+    "SFN_FAILED": "Find why state machine executions failed",
+    "APIGW_5XX": "Find why APIs answer with server errors",
+    "STREAM_ITERATOR_AGE": "Find why stream consumers fall behind",
+    "SFN_NOT_OBSERVED": "Add a failed-execution alarm someone receives to state machines",
+    "APIGW_NOT_OBSERVED": "Add a 5xx alarm someone receives to APIs",
+    "STREAM_NO_FAILURE_HANDLING": "Stop failing records from blocking streams",
     "EVENTS_NOT_OBSERVED": "Add a delivery-failure alarm someone receives to EventBridge rules",
     "CONNECT_NOT_OBSERVED": "Add an alarm someone receives to the contact center",
     "EVENTS_TARGET_NO_DLQ": "Give EventBridge targets a dead-letter queue",
@@ -60,7 +66,7 @@ ACTIONS = {
 TYPE_NAMES = {"function": "function", "queue": "queue", "topic": "topic", "log_group": "log group", "bucket": "bucket",
               "cluster": "ECS cluster", "service": "ECS service", "outside": "trigger", "load_balancer": "load balancer",
               "instance": "EC2 instance", "volume": "EBS volume", "address": "Elastic IP", "event_rule": "EventBridge rule",
-              "connect_instance": "Connect instance"}
+              "connect_instance": "Connect instance", "state_machine": "state machine", "api": "API"}
 PAGE = {"resources": 8, "workloads": 10, "findings": 25, "table": 15}  # items per page in the browser
 ALONE = "Not connected to anything"  # review.STANDALONE
 # edge kind -> (label on the arrow, verb in the sentence below the drawing)
@@ -545,7 +551,8 @@ def idle_counts(open_):
 VERBS = {"SQS_MESSAGE_AGE": "fell behind", "DLQ_HAS_MESSAGES": "held failed messages",
          "LAMBDA_THROTTLES": "was throttled", "ELB_NO_HEALTHY_TARGET": "had no healthy target",
          "ECS_UNSTABLE": "ran below its desired count", "EVENTS_FAILED": "failed to deliver events",
-         "CONNECT_FAILURES": "rejected calls or failed a flow"}
+         "CONNECT_FAILURES": "rejected calls or failed a flow", "SFN_FAILED": "had failed executions",
+         "APIGW_5XX": "answered with server errors", "STREAM_ITERATOR_AGE": "fell behind its stream"}
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
@@ -772,7 +779,7 @@ next review shows only what is new.</p>{body}</section>"""
 
 TYPE_PLURALS = {"function": "Functions", "queue": "Queues (not dead-letter queues)", "service": "ECS services",
                 "load_balancer": "Load balancers", "event_rule": "EventBridge rules",
-                "connect_instance": "Connect instances"}
+                "connect_instance": "Connect instances", "state_machine": "State machines", "api": "APIs (REST and HTTP)"}
 GRADES = {"at risk": ("var(--t1)", "failed, and the alarm that would have told someone is missing"),
           "can be better": ("var(--t2)", "something on the checklist is missing"),
           "can't tell": ("var(--t0)", "this caller could not read enough to judge"),
@@ -1068,6 +1075,9 @@ QUESTIONS = {
     "EVENTS_FAILED": "Which target refused the events on those days (permissions, throttling, a deleted target), and were "
                      "the lost events needed?",
     "CONNECT_FAILURES": "Which calls were rejected or which flow failed on those days, and did callers get through on retry?",
+    "SFN_FAILED": "Which state failed in those executions and with what error, and was the work redone?",
+    "APIGW_5XX": "Which routes returned the 5xx responses on those days, and was it the integration or its permission?",
+    "STREAM_ITERATOR_AGE": "Is one record failing and blocking its shard, or is the function too slow for the stream?",
 }
 
 
@@ -1263,6 +1273,10 @@ def text(fragment):
     return unescape(re.sub(r"<[^>]+>", "", fragment))
 
 
+SUMMARY_TIER1 = 10  # resources listed: the summary must stay a few KB on a large account
+SUMMARY_REQUESTS = 3  # with an investigation request: the reply gives the owner at most three decisions
+
+
 def summary(report, html_path=""):
     """The report's first page as short Markdown, from the same functions as the HTML, for the agent to summarise
     from: the snapshot and findings JSON of a large account run to hundreds of thousands of tokens."""
@@ -1282,11 +1296,17 @@ def summary(report, html_path=""):
            "Open findings by harm: " + (", ".join(f"{TIERS[t][0].lower()} {counts[t]}" for t in ORDER if counts[t]) or "none")
            + f"; {sum(1 for f in findings if f.get('baselined'))} kept out by the baseline.", "", "## Not read", ""]
     out += [f"- {label}: {line}" for label, line, _, _ in not_read(report)]
-    tier1 = sorted((f for f in open_ if f["tier"] == 1), key=lambda f: (f["name"], not f["last_seen"]))  # failure first
+    tier1 = {}
+    for f in sorted((f for f in open_ if f["tier"] == 1), key=lambda f: (f["name"], not f["last_seen"])):
+        tier1.setdefault(f["arn"], f)  # its failure; the missing alarm is what tier 1 means
+    latest = sorted(tier1.values(), key=lambda f: f["last_seen"], reverse=True)  # stable: names stay in order on a tie
     out += ["", "## Failing, nobody alerted", ""] + ([
         f"- {f['name']}: {lead(f)}. Likely owner {f['owner']}. Check: `{f['repro']}`"
         + (f"\n  Investigation request: {investigation(f, report['account'], report['region'], report['collected_at'][:10])}"
-           if f["rule"] in QUESTIONS else "") for f in tier1] or ["- None."])
+           if f["rule"] in QUESTIONS and i < SUMMARY_REQUESTS else "")
+        for i, f in enumerate(latest[:SUMMARY_TIER1])] or ["- None."])
+    if len(tier1) > SUMMARY_TIER1:
+        out.append(f"- {len(tier1) - SUMMARY_TIER1} more resources: the report's All findings tab, filtered to tier 1.")
     out += ["", "## Do these first", ""] + [
         f"{i}. {ACTIONS.get(rule, rule)}: {plural(len(items), 'resource')}; owners "
         + ", ".join(sorted({f['owner'] for f in items})[:3]) + (" and others" if len({f["owner"] for f in items}) > 3 else "")

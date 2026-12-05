@@ -22,6 +22,10 @@ for i in 1 2 3; do curl -s "http://$(terraform output -raw empty_lb_dns)/"; done
 for i in 1 2 3 4 5; do aws lambda invoke --function-name arv-failing out.json; done
 for q in arv-orders arv-good-queue arv-no-dlq arv-desk-jobs; do u=$(aws sqs get-queue-url --queue-name $q --query QueueUrl --output text)
   for i in 1 2 3; do aws sqs send-message --queue-url "$u" --message-body "{\"n\":$i}"; done; done
+for m in arv-flow-failing arv-flow-failing arv-flow-failing arv-flow-good arv-flow-good; do
+  aws stepfunctions start-execution --state-machine-arn "arn:aws:states:us-west-2:$(aws sts get-caller-identity --query Account --output text):stateMachine:$m"; done
+for i in 1 2 3 4 5; do curl -s "$(terraform output -raw http_api_url)"; curl -s "$(terraform output -raw rest_api_url)"; done  # 500s, 200s
+aws dynamodb put-item --table-name arv-stream-src --item '{"id":{"S":"poison"}}'   # arv-failing retries it forever
 # EventBridge needs no traffic: arv-events-refused fires every minute and every delivery is refused (no invoke
 # permission); arv-events-good fires every 5 minutes with a DLQ and an alarm.
 # wait about 7 minutes for the metrics, then:
@@ -40,6 +44,9 @@ python ../redact.py /tmp/arv/admin/snapshot-*.json ../snapshots/admin.json
 python ../redact.py /tmp/arv/client/snapshot-*.json ../snapshots/client_shaped.json
 
 AWS_PROFILE=sandbox terraform destroy -var my_ip=0.0.0.0
+# created by Lambda and Container Insights, not Terraform; the first never expires
+for g in /aws/lambda/arv-no-retention /aws/ecs/containerinsights/arv-good/performance; do
+  AWS_PROFILE=sandbox aws logs delete-log-group --region us-west-2 --log-group-name "$g"; done
 ```
 
 `arv-client-shaped` is `ReadOnlyAccess` with an explicit deny for what a real client user was denied (SNS

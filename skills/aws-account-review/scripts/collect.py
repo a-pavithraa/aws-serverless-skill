@@ -35,7 +35,8 @@ ABSENT = {"ResourceNotFoundException", "NoSuchLifecycleConfiguration", "NoSuchTa
           "NoSuchBucket", "AWS.SimpleQueueService.NonExistentQueue", "NotFound", "NoSuchEntity",
           "InvalidAccessException"}
 CREATE_EVENTS = ("CreateFunction20150331", "CreateQueue", "CreateBucket", "CreateCluster", "CreateService",
-                 "CreateLogGroup", "CreateTopic", "RunInstances", "CreateLoadBalancer", "CreateVolume", "AllocateAddress")
+                 "CreateLogGroup", "CreateTopic", "RunInstances", "CreateLoadBalancer", "CreateVolume", "AllocateAddress",
+                 "CreateStateMachine", "CreateRestApi", "CreateApi")
 # Called to learn what the caller cannot see (review.py names the consequence of each denial);
 # stacks, when readable, also give exact stack membership.
 PROBE_ONLY = (("cloudformation", "describe_stacks", {}), ("apigateway", "get_rest_apis", {}),
@@ -47,6 +48,11 @@ SQS_METRICS = (("NumberOfMessagesSent", "Sum"), ("ApproximateAgeOfOldestMessage"
 # ProcessedBytes, not RequestCount: RequestCount skips requests rejected before a target is chosen (no healthy target)
 LB_METRICS = {"application": ("AWS/ApplicationELB", "ProcessedBytes"), "network": ("AWS/NetworkELB", "ProcessedBytes")}
 EVENTS_METRICS = (("Invocations", "Sum"), ("FailedInvocations", "Sum"))
+STATES_METRICS = (("ExecutionsStarted", "Sum"), ("ExecutionsFailed", "Sum"), ("ExecutionsTimedOut", "Sum"))
+# (label, CloudWatch name): HTTP APIs call it 5xx, REST APIs 5XXError; one label lets one rule read both
+API_METRICS = {"rest": ("ApiName", (("Count", "Count"), ("5XXError", "5XXError"))),
+               "http": ("ApiId", (("Count", "Count"), ("5XXError", "5xx")))}
+STREAM_SOURCES = (":kinesis:", ":dynamodb:")
 # calls rejected or dropped, and whether any calls or chats ran at all (VoiceCalls and Chats metric groups)
 CONNECT_METRICS = (("VoiceCalls", "CallsPerInterval", "Maximum"), ("VoiceCalls", "ThrottledCalls", "Sum"),
                    ("VoiceCalls", "CallsBreachingConcurrencyQuota", "Sum"), ("Chats", "ConcurrentActiveChats", "Maximum"))
@@ -133,7 +139,9 @@ class Collector:
 
         functions = self.items(self.call("lambda", "list_functions"), "Functions")
         names = sorted(f["FunctionName"] for f in functions)
-        self.call("lambda", "list_event_source_mappings")
+        mappings = self.items(self.call("lambda", "list_event_source_mappings"), "EventSourceMappings")
+        streamed = sorted({m["FunctionArn"].split(":")[6] for m in mappings
+                           if any(s in m.get("EventSourceArn", "") for s in STREAM_SOURCES)})
         self.each(lambda n: self.call("lambda", "get_policy", FunctionName=n), names)
         self.each(lambda n: self.call("lambda", "list_function_event_invoke_configs", FunctionName=n), names)
         provisioned = self.each(lambda n: self.call("lambda", "list_provisioned_concurrency_configs", FunctionName=n), names)
@@ -147,7 +155,10 @@ class Collector:
         topics = sorted(t["TopicArn"] for t in self.items(self.call("sns", "list_topics"), "Topics"))
         self.each(lambda t: self.call("sns", "list_subscriptions_by_topic", TopicArn=t), topics)
 
-        self.call("cloudwatch", "describe_alarms")
+        # without AlarmTypes only metric alarms come back, and composite alarms are often the ones with actions
+        self.call("cloudwatch", "describe_alarms", AlarmTypes=["MetricAlarm", "CompositeAlarm"])
+        machines = sorted((m["name"], m["stateMachineArn"])
+                          for m in self.items(self.call("stepfunctions", "list_state_machines"), "stateMachines"))
         self.call("logs", "describe_log_groups")
         # shortcut: the default event bus only; add list_event_buses and EventBusName= when custom buses matter
         rules = sorted(r["Name"] for r in self.items(self.call("events", "list_rules"), "Rules"))
@@ -193,8 +204,15 @@ class Collector:
         for event in CREATE_EVENTS:
             self.call("cloudtrail", "lookup_events", StartTime=start, EndTime=end,
                       LookupAttributes=[{"AttributeKey": "EventName", "AttributeValue": event}])
-        self.metrics(names, queue_names, aliases, balancers, topics, start, end, rules, instances)
+        apis = [("rest", a["id"], a["name"]) for a in self.items(self.find("apigateway", "get_rest_apis"), "items")]
+        # shortcut: WebSocket APIs publish other metrics (IntegrationError, ExecutionError); not reviewed
+        apis += [("http", a["ApiId"], a["Name"]) for a in self.items(self.find("apigatewayv2", "get_apis"), "Items")
+                 if a.get("ProtocolType") == "HTTP"]
+        self.metrics(names, queue_names, aliases, balancers, topics, start, end, rules, instances, machines, apis, streamed)
         return identity, queues
+
+    def find(self, service, operation):
+        return next(c for c in self.calls if (c["service"], c["operation"]) == (service, operation))
 
     def costs(self):
         enrolment = self.call("cost-optimization-hub", "list_enrollment_statuses")
@@ -209,12 +227,20 @@ class Collector:
                       Filter={"And": [{"Dimensions": {"Key": "REGION", "Values": [self.region]}},
                                       {"Not": {"Dimensions": {"Key": "RECORD_TYPE", "Values": ["Credit", "Refund"]}}}]})
 
-    def metrics(self, functions, queues, aliases, balancers, topics, start, end, rules=(), instances=()):
+    def metrics(self, functions, queues, aliases, balancers, topics, start, end, rules=(), instances=(), machines=(),
+                apis=(), streamed=()):
         wanted = [(namespace, metric, stat, name, [{"Name": dimension, "Value": name}])
                   for namespace, dimension, names, metrics in (("AWS/Lambda", "FunctionName", functions, LAMBDA_METRICS),
                                                                 ("AWS/SQS", "QueueName", queues, SQS_METRICS),
                                                                 ("AWS/Events", "RuleName", rules, EVENTS_METRICS))
                   for name in names for metric, stat in metrics]
+        wanted += [("AWS/Lambda", "IteratorAge", "Maximum", name, [{"Name": "FunctionName", "Value": name}]) for name in streamed]
+        wanted += [("AWS/States", metric, stat, name, [{"Name": "StateMachineArn", "Value": arn}])
+                   for name, arn in machines for metric, stat in STATES_METRICS]
+        # shortcut: REST API metrics are by name, so two REST APIs with one name share them (CloudWatch merges them too)
+        wanted += [("AWS/ApiGateway", label, "Sum", name, [{"Name": API_METRICS[kind][0], "Value": name if kind == "rest" else api_id}],
+                    metric)
+                   for kind, api_id, name in apis for label, metric in API_METRICS[kind][1]]
         wanted += [("AWS/Connect", metric, stat, instance, [{"Name": "InstanceId", "Value": instance},
                                                             {"Name": "MetricGroup", "Value": group}])
                    for instance in instances for group, metric, stat in CONNECT_METRICS]
@@ -236,9 +262,10 @@ class Collector:
                 suffix = lb["LoadBalancerArn"].split(":loadbalancer/", 1)[-1]
                 wanted.append((namespace, metric, "Sum", suffix, [{"Name": "LoadBalancer", "Value": suffix}]))
         queries = [{"Id": f"m{i}", "Label": f"{namespace}|{metric}|{stat}|{name}", "ReturnData": True,
-                    "MetricStat": {"Metric": {"Namespace": namespace, "MetricName": metric, "Dimensions": dimensions},
+                    "MetricStat": {"Metric": {"Namespace": namespace, "MetricName": cloudwatch_name[0] if cloudwatch_name else metric,
+                                              "Dimensions": dimensions},
                                    "Period": 86400, "Stat": stat}}
-                   for i, (namespace, metric, stat, name, dimensions) in enumerate(wanted)]
+                   for i, (namespace, metric, stat, name, dimensions, *cloudwatch_name) in enumerate(wanted)]
         for chunk in range(0, len(queries), 500):
             self.call("cloudwatch", "get_metric_data", MetricDataQueries=queries[chunk:chunk + 500],
                       StartTime=start, EndTime=end, ScanBy="TimestampAscending")

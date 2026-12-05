@@ -601,3 +601,209 @@ resource "aws_cloudwatch_metric_alarm" "events_good" {
   alarm_actions       = [aws_sns_topic.alerts.arn]
 }
 
+
+# Step Functions: a state machine whose executions fail with no alarm, and one whose alarm has no action of its own
+# but is the child of a composite alarm that notifies arv-alerts (the route goes through the composite).
+resource "aws_iam_role" "states" {
+  name = "arv-fixture-states"
+  assume_role_policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { Service = "states.amazonaws.com" } }]
+  })
+}
+
+resource "aws_sfn_state_machine" "flow" {
+  for_each = {
+    "arv-flow-failing" = { StartAt = "Boom", States = { Boom = { Type = "Fail", Error = "Planted", Cause = "fixture" } } }
+    "arv-flow-good"    = { StartAt = "Done", States = { Done = { Type = "Pass", End = true } } }
+  }
+  name       = each.key
+  role_arn   = aws_iam_role.states.arn
+  definition = jsonencode(each.value)
+}
+
+resource "aws_cloudwatch_metric_alarm" "flow_good" {
+  alarm_name          = "arv-flow-good-failed"
+  namespace           = "AWS/States"
+  metric_name         = "ExecutionsFailed"
+  dimensions          = { StateMachineArn = aws_sfn_state_machine.flow["arv-flow-good"].arn }
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+}
+
+resource "aws_cloudwatch_composite_alarm" "flow_good" {
+  alarm_name    = "arv-flow-good-composite"
+  alarm_rule    = "ALARM(\"${aws_cloudwatch_metric_alarm.flow_good.alarm_name}\")"
+  alarm_actions = [aws_sns_topic.alerts.arn]
+}
+
+# HTTP API whose only route integrates arv-good without permission to invoke it: every request gets a 500.
+resource "aws_apigatewayv2_api" "failing" {
+  name          = "arv-http-api"
+  protocol_type = "HTTP"
+}
+
+resource "aws_apigatewayv2_integration" "failing" {
+  api_id                 = aws_apigatewayv2_api.failing.id
+  integration_type       = "AWS_PROXY"
+  integration_uri        = aws_lambda_function.fn["arv-good"].arn
+  payload_format_version = "2.0"
+}
+
+resource "aws_apigatewayv2_route" "failing" {
+  api_id    = aws_apigatewayv2_api.failing.id
+  route_key = "GET /"
+  target    = "integrations/${aws_apigatewayv2_integration.failing.id}"
+}
+
+resource "aws_apigatewayv2_stage" "failing" {
+  api_id      = aws_apigatewayv2_api.failing.id
+  name        = "$default"
+  auto_deploy = true
+}
+
+output "http_api_url" {
+  value = aws_apigatewayv2_stage.failing.invoke_url
+}
+
+# REST API answering 200 from a mock. Its 5XXError alarm has no action: an EventBridge rule on alarm state changes
+# takes it to a log group, as PagerDuty or Chatbot integrations do. The rule has a DLQ and its own alarm.
+resource "aws_api_gateway_rest_api" "good" {
+  name = "arv-rest-api"
+  endpoint_configuration {
+    types = ["REGIONAL"]
+  }
+}
+
+resource "aws_api_gateway_method" "good" {
+  rest_api_id   = aws_api_gateway_rest_api.good.id
+  resource_id   = aws_api_gateway_rest_api.good.root_resource_id
+  http_method   = "GET"
+  authorization = "NONE"
+}
+
+resource "aws_api_gateway_integration" "good" {
+  rest_api_id       = aws_api_gateway_rest_api.good.id
+  resource_id       = aws_api_gateway_rest_api.good.root_resource_id
+  http_method       = aws_api_gateway_method.good.http_method
+  type              = "MOCK"
+  request_templates = { "application/json" = "{\"statusCode\": 200}" }
+}
+
+resource "aws_api_gateway_method_response" "good" {
+  rest_api_id = aws_api_gateway_rest_api.good.id
+  resource_id = aws_api_gateway_rest_api.good.root_resource_id
+  http_method = aws_api_gateway_method.good.http_method
+  status_code = "200"
+}
+
+resource "aws_api_gateway_integration_response" "good" {
+  rest_api_id = aws_api_gateway_rest_api.good.id
+  resource_id = aws_api_gateway_rest_api.good.root_resource_id
+  http_method = aws_api_gateway_method.good.http_method
+  status_code = aws_api_gateway_method_response.good.status_code
+  depends_on  = [aws_api_gateway_integration.good]
+}
+
+resource "aws_api_gateway_deployment" "good" {
+  rest_api_id = aws_api_gateway_rest_api.good.id
+  depends_on  = [aws_api_gateway_integration_response.good]
+}
+
+resource "aws_api_gateway_stage" "good" {
+  rest_api_id   = aws_api_gateway_rest_api.good.id
+  deployment_id = aws_api_gateway_deployment.good.id
+  stage_name    = "prod"
+}
+
+output "rest_api_url" {
+  value = aws_api_gateway_stage.good.invoke_url
+}
+
+resource "aws_cloudwatch_metric_alarm" "rest_good" {
+  alarm_name          = "arv-rest-api-5xx"
+  namespace           = "AWS/ApiGateway"
+  metric_name         = "5XXError"
+  dimensions          = { ApiName = aws_api_gateway_rest_api.good.name }
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+}
+
+resource "aws_cloudwatch_log_group" "pager" {
+  name              = "/aws/events/arv-pager"
+  retention_in_days = 1
+}
+
+resource "aws_cloudwatch_log_resource_policy" "pager" {
+  policy_name = "arv-pager"
+  policy_document = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{ Effect = "Allow", Principal = { Service = ["events.amazonaws.com", "delivery.logs.amazonaws.com"] },
+    Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.pager.arn}:*" }]
+  })
+}
+
+resource "aws_cloudwatch_event_rule" "alarm_router" {
+  name = "arv-alarm-router"
+  event_pattern = jsonencode({
+    source        = ["aws.cloudwatch"]
+    "detail-type" = ["CloudWatch Alarm State Change"]
+    detail        = { alarmName = [{ prefix = "arv-rest-api-" }] }
+  })
+}
+
+resource "aws_cloudwatch_event_target" "alarm_router" {
+  rule = aws_cloudwatch_event_rule.alarm_router.name
+  arn  = aws_cloudwatch_log_group.pager.arn
+  dead_letter_config {
+    arn = aws_sqs_queue.good_dlq.arn
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "alarm_router" {
+  alarm_name          = "arv-alarm-router-failed"
+  namespace           = "AWS/Events"
+  metric_name         = "FailedInvocations"
+  dimensions          = { RuleName = aws_cloudwatch_event_rule.alarm_router.name }
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+}
+
+# DynamoDB stream into arv-failing with the defaults: unlimited retries, no record age limit, no on-failure
+# destination. The one record put by the README blocks its shard until it expires.
+resource "aws_iam_role_policy_attachment" "fn_streams" {
+  role       = aws_iam_role.fn.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaDynamoDBExecutionRole"
+}
+
+resource "aws_dynamodb_table" "stream" {
+  name             = "arv-stream-src"
+  billing_mode     = "PAY_PER_REQUEST"
+  hash_key         = "id"
+  stream_enabled   = true
+  stream_view_type = "NEW_IMAGE"
+  attribute {
+    name = "id"
+    type = "S"
+  }
+}
+
+resource "aws_lambda_event_source_mapping" "stream" {
+  event_source_arn  = aws_dynamodb_table.stream.stream_arn
+  function_name     = aws_lambda_function.fn["arv-failing"].arn
+  starting_position = "LATEST"
+  depends_on        = [aws_iam_role_policy_attachment.fn_streams]
+}
