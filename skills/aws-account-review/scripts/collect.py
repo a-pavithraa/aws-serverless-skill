@@ -24,6 +24,8 @@ from pathlib import Path
 
 import boto3
 import botocore
+import botocore.credentials
+import botocore.session
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
@@ -57,6 +59,27 @@ STREAM_SOURCES = (":kinesis:", ":dynamodb:")
 CONNECT_METRICS = (("VoiceCalls", "CallsPerInterval", "Maximum"), ("VoiceCalls", "ThrottledCalls", "Sum"),
                    ("VoiceCalls", "CallsBreachingConcurrencyQuota", "Sum"), ("Chats", "ConcurrentActiveChats", "Maximum"))
 GLOBAL = {"ce": "us-east-1", "cost-optimization-hub": "us-east-1"}  # these APIs answer only in us-east-1
+
+
+def bucket_region(constraint):
+    """GetBucketLocation answers None for us-east-1 and the legacy EU for eu-west-1."""
+    return {None: "us-east-1", "": "us-east-1", "EU": "eu-west-1"}.get(constraint, constraint)
+
+
+def assumed(session, role_arn):
+    """A session on the role whose credentials renew themselves: a large account or several regions outlast the hour
+    assume_role grants, and expired credentials would turn every later call into an error."""
+    sts = session.client("sts")
+
+    def renew():
+        creds = sts.assume_role(RoleArn=role_arn, RoleSessionName="account-review")["Credentials"]
+        return {"access_key": creds["AccessKeyId"], "secret_key": creds["SecretAccessKey"],
+                "token": creds["SessionToken"], "expiry_time": creds["Expiration"].isoformat()}
+
+    core = botocore.session.get_session()
+    # botocore has no public setter; this is how its own assume-role provider attaches refreshable credentials
+    core._credentials = botocore.credentials.RefreshableCredentials.create_from_metadata(renew(), renew, "assume-role")
+    return boto3.Session(botocore_session=core)
 
 
 def clean(response):
@@ -130,6 +153,8 @@ class Collector:
 
     def run(self):
         identity = self.call("sts", "get_caller_identity")
+        if identity["status"] != "ok":  # wrong or expired credentials: every other call would fail the same way
+            return identity, []
         for service, operation, params in PROBE_ONLY:
             record = self.call(service, operation, **params)
             if operation == "describe_stacks":
@@ -176,7 +201,7 @@ class Collector:
         buckets = sorted(b["Name"] for b in self.items(self.call("s3", "list_buckets"), "Buckets"))
         located = self.each(lambda b: self.call("s3", "get_bucket_location", Bucket=b), buckets)
         here = [r["params"]["Bucket"] for r in located if r["status"] == "ok"
-                and (r["pages"][0].get("LocationConstraint") or "us-east-1") == self.region]
+                and bucket_region(r["pages"][0].get("LocationConstraint")) == self.region]
         for operation in ("get_bucket_lifecycle_configuration", "get_bucket_versioning",
                           "get_bucket_notification_configuration"):
             self.each(lambda b, op=operation: self.call("s3", op, Bucket=b), here)
@@ -280,11 +305,15 @@ def list_regions(session):
     probes = (("lambda", "list_functions", {"MaxItems": 50}, "Functions"), ("sqs", "list_queues", {"MaxResults": 50}, "QueueUrls"),
               ("ecs", "list_clusters", {"maxResults": 50}, "clusterArns"), ("logs", "describe_log_groups", {"limit": 50}, "logGroups"))
 
+    # clients are made here, not in the threads: a boto3 session is not thread-safe
+    clients = {(service, region): session.client(service, region_name=region)
+               for region in regions for service, _, _, _ in probes}
+
     def count(region):
         row = {}
         for service, operation, params, key in probes:
             try:
-                found = len(getattr(session.client(service, region_name=region), operation)(**params).get(key, []))
+                found = len(getattr(clients[service, region], operation)(**params).get(key, []))
                 row[service] = f"{found}+" if found == 50 else str(found)
             except (ClientError, botocore.exceptions.BotoCoreError) as error:
                 code = getattr(error, "response", {}).get("Error", {}).get("Code", type(error).__name__)
@@ -296,7 +325,7 @@ def list_regions(session):
 
     def where(bucket):
         try:
-            return s3.get_bucket_location(Bucket=bucket).get("LocationConstraint") or "us-east-1"
+            return bucket_region(s3.get_bucket_location(Bucket=bucket).get("LocationConstraint"))
         except ClientError:
             return "?"
 
@@ -327,9 +356,7 @@ def main(argv=None):
 
     session = boto3.Session(profile_name=args.profile)
     if args.role_arn:
-        creds = session.client("sts").assume_role(RoleArn=args.role_arn, RoleSessionName="account-review")["Credentials"]
-        session = boto3.Session(aws_access_key_id=creds["AccessKeyId"], aws_secret_access_key=creds["SecretAccessKey"],
-                                aws_session_token=creds["SessionToken"])
+        session = assumed(session, args.role_arn)
     if args.list_regions:
         return list_regions(session)
     now = datetime.now(timezone.utc).replace(second=0, microsecond=0)

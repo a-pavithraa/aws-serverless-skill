@@ -1,15 +1,20 @@
 """aws-account-review tests. Offline: they read the redacted sandbox snapshots in
 tests/fixtures/account-review/snapshots, collected from the planted fixture (sandbox/main.tf)."""
 
+import contextlib
 import copy
+import io
 import json
 import random
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 from botocore.exceptions import ClientError
 
@@ -907,6 +912,42 @@ class CollectTest(unittest.TestCase):
                 for q in self.queries}
         self.assertEqual(("5XXError", {"Name": "ApiName", "Value": "arv-rest"}), read["AWS/ApiGateway|5XXError|Sum|arv-rest"])
         self.assertEqual(("5xx", {"Name": "ApiId", "Value": "h1"}), read["AWS/ApiGateway|5XXError|Sum|arv-http"])
+
+    def test_legacy_eu_buckets_are_in_eu_west_1(self):
+        self.assertEqual(["us-east-1", "eu-west-1", "ap-south-1"],
+                         [collect.bucket_region(c) for c in (None, "EU", "ap-south-1")])
+
+    def test_role_credentials_renew_before_they_expire(self):
+        renewals = []
+
+        class Sts:
+            def assume_role(self, **params):
+                renewals.append(params["RoleArn"])
+                # the first expires in a minute, inside botocore's refresh window; the next lasts an hour
+                left = timedelta(minutes=1 if len(renewals) == 1 else 60)
+                return {"Credentials": {"AccessKeyId": f"AK{len(renewals)}", "SecretAccessKey": "s", "SessionToken": "t",
+                                        "Expiration": datetime.now(timezone.utc) + left}}
+
+        session = SimpleNamespace(client=lambda service: Sts())
+        creds = collect.assumed(session, "arn:aws:iam::111122223333:role/r").get_credentials()
+        self.assertEqual("AK2", creds.get_frozen_credentials().access_key)
+        self.assertEqual(2, len(renewals))
+
+    def test_list_regions_makes_every_client_on_the_calling_thread(self):
+        threads = set()
+
+        class Client:
+            def __getattr__(self, operation):
+                return lambda **params: {"Buckets": [], "Regions": [{"RegionName": "us-east-1"}, {"RegionName": "eu-west-1"}]}
+
+        def client(service, region_name=None):
+            threads.add(threading.current_thread().name)
+            return Client()
+
+        session = SimpleNamespace(client=client, get_available_regions=lambda service: ["us-east-1", "eu-west-1"])
+        with contextlib.redirect_stdout(io.StringIO()):
+            collect.list_regions(session)
+        self.assertEqual({threading.current_thread().name}, threads)
 
     def test_response_metadata_is_dropped(self):
         record = self.collector(FakeClient(response={"Policy": "{}"})).call("lambda", "get_policy", FunctionName="f")

@@ -39,7 +39,7 @@ Ask the owner before adding `--cost`: it reads spend by service from Cost Explor
 
 ## A team or product
 
-When the owner names a product, team or workload in words ("how well is booking site configured?"), do not guess its resources. Run `review.py SNAPSHOT --find "booking site"`: it prints the tags, workloads and stacks those words match, then resources named like them that nothing ties in. Review with the first `--scope` it prints, unless two candidates are close: then ask which. If nothing matches, try the words people use for it (an abbreviation, the repository name) and say what you tried. Start your reply with the report's scope line: what the scope took in, how many linked resources lack the tag, and what is tagged but not reviewed (DynamoDB tables, task definitions).
+When the owner names a product, team or workload in words ("how well is the booking site configured?"), do not guess its resources. Run `review.py SNAPSHOT --find "booking site"`: it prints the tags, workloads and stacks those words match, then resources named like them that nothing ties in. Review with the first `--scope` it prints, unless two candidates are close: then ask which. If nothing matches, try the words people use for it (an abbreviation, the repository name) and say what you tried. Start your reply with the report's scope line: what the scope took in, how many linked resources lack the tag, and what is tagged but not reviewed (DynamoDB tables, task definitions).
 
 A scope is the matching resources plus everything linked to them, because a team's DLQs, log groups and volumes are often untagged; each such resource gets a `TAG_MISSING` finding with the command to tag it. Denied calls and spend stay account-wide.
 
