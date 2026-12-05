@@ -15,7 +15,7 @@ snapshot's collection date, so baseline expiry and runtime deprecation are judge
 Tiers, by harm:
   1  live, failing in the last 7 days, and nobody is alerted
   2  live and nobody would be alerted (including failures older than 7 days: nobody would hear of the next one)
-  3  live and failing in the window, alarmed (or the alarm chain cannot be checked)
+  3  live and failed in the window, alarmed (or the alarm chain cannot be checked)
   4  configuration findings on resources that are not idle
   5  idle: no traffic in the window, no trigger, no stack, not created by AWS
 An idle resource gets only its IDLE finding: fixing the configuration of something to delete is waste.

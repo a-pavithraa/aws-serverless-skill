@@ -98,7 +98,7 @@ Findings are ranked by harm, not counted:
 | --- | --- | --- |
 | 1 | Live, failed in the last 7 days, and nobody is alerted | Function erroring this week with no alarm; DLQ holding messages, no alarm; load balancer with no healthy target |
 | 2 | Live, and a failure would reach no one | No alarm; alarm without action (and no composite alarm or EventBridge rule taking it on); alarm to a topic with no confirmed subscriber; failures older than 7 days |
-| 3 | Live and failing in the window, alert routed | An alarm routes to a confirmed subscriber: check someone acted on it; a route is not proof anyone read it |
+| 3 | Live, failed in the window, alarm routed | An alarm routes to a confirmed subscriber: check someone acted on it; a route is not proof anyone read it |
 | 4 | Configuration on resources that are not idle | Runtime, log retention, lifecycle, async without DLQ, stream trigger retrying forever, tracing, Container Insights, container without a log driver, unused provisioned concurrency |
 | 5 | Idle: cleanup candidates | No traffic in 90 days, no trigger, no stack, not AWS-created; stopped instances, unattached volumes, unused Elastic IPs |
 

@@ -16,7 +16,7 @@ from html import escape, unescape
 TIERS = {
     1: ("Failing, nobody alerted", "Failed in the last 7 days, and nobody is alerted."),
     2: ("Nobody would be alerted", "Running with traffic; a failure would go unnoticed."),
-    3: ("Failing, alert routed", "An alarm routes to a confirmed subscriber; check someone acted on it."),
+    3: ("Failed, alarm routed", "Failed in the review window, and an alarm reached a confirmed subscriber. Check someone acted on it."),
     4: ("Configuration", "Costs money or hides problems; not urgent."),
     5: ("Idle", "No traffic, no trigger, no stack. Confirm with the owner before deleting."),
     0: ("Can't check", "This caller cannot read what decides these. They are not passes."),
@@ -585,12 +585,20 @@ def dot(tier):
     return f'<span class="dot {tier_class(tier)}" role="img" aria-label="{esc(label)}" title="{esc(label)}"></span>'
 
 
+def last_failure(f, today):
+    """The date and its age, so a failure from months ago is not read as current."""
+    if f["rule"] not in FAILURES or not f.get("last_seen"):
+        return ""
+    gap = (date.fromisoformat(today) - date.fromisoformat(f["last_seen"][:10])).days
+    return f'{esc(f["last_seen"])}<br>{"day of the review" if not gap else plural(gap, "day") + " before"}'
+
+
 def lead(finding):
     """A finding in one line, failures first: what failed, when it was last seen, and whether anyone is told."""
     text = finding["title"]
     if finding["rule"] in FAILURES and finding.get("last_seen"):
         text += f", last seen {finding['last_seen']}"
-        text += {1: "; nobody is alerted", 2: "; nobody is alerted", 3: "; alert routed to a confirmed subscriber"}.get(finding["tier"], "")
+        text += {1: "; nobody is alerted", 2: "; nobody is alerted", 3: "; alarm routed to a confirmed subscriber"}.get(finding["tier"], "")
     return text
 
 
@@ -1442,7 +1450,7 @@ def finding_row(f, today, report=None):
  <input class="note" aria-label="note for {esc(f['name'])}" placeholder="why, ticket">
 </div>"""
     return f"""<details class="row fold" id="f-{esc(anchor(f['rule'] + f['arn']))}" data-id="{esc(f['rule'])}" data-resource="{esc(f['arn'])}" data-tier="{f['tier']}" data-type="{esc(f['type'])}">
-<summary>{dot(f['tier'])}<b>{esc(f['title'])}</b><span class="name">{esc(f['name'])}</span><span class="small">{esc(f.get('last_seen') if f['rule'] in FAILURES else '')}</span><span>{esc(f['owner'])}</span>{state}</summary>
+<summary>{dot(f['tier'])}<b>{esc(f['title'])}</b><span class="name">{esc(f['name'])}</span><span class="small">{last_failure(f, today)}</span><span>{esc(f['owner'])}</span>{state}</summary>
 <div class="row-body"><div><p>{esc(f['detail'])}</p><p class="why">{esc(f['why'])}{' (' + esc(refs) + ')' if refs else ''}</p>{expired}
 <p>{pills} <span class="small">{esc(owner_note(f))}</span></p>{command("Check", f["repro"], True)}{change}{ask}{agent_box(f)}</div>{decide}</div></details>"""
 
