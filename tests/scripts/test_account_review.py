@@ -6,6 +6,7 @@ import copy
 import io
 import json
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -529,6 +530,134 @@ class StepFunctionsApiStreamTest(unittest.TestCase):
                 self.assertFalse({"STREAM_NO_FAILURE_HANDLING", "STREAM_ITERATOR_AGE"} & set(found))
 
 
+class ReviewFindingsFixTest(unittest.TestCase):
+    """Defects an outside review found on a real client report (PR #5)."""
+    REGION = "us-west-2:111122223333"
+
+    def instances(self, data, *instances):
+        inject(data, "ec2", "describe_instances", [{"Reservations": [{"Instances": [
+            {"InstanceId": i, "State": {"Name": "running"}, "Tags": [{"Key": "Name", "Value": n}]} for i, n in instances]}]}])
+        return data
+
+    def test_owner_line_reads_as_a_sentence(self):
+        self.assertEqual("Owner unknown: no owner tag, stack or CloudTrail creator; a decision records the real one.",
+                         render.owner_note({"owner": "unknown", "owner_source": ""}))
+        self.assertIn("creator (name says test);", render.owner_note({"owner": "unknown", "owner_source": "name says test"}))
+        self.assertEqual("Likely owner from tag owner; a decision records the real one.",
+                         render.owner_note({"owner": "team-a", "owner_source": "tag owner"}))
+
+    def test_a_pill_shows_its_own_findings_tier_and_a_task_counts_each_tier(self):
+        report = review.build(snapshot("admin"))
+        tracing = next(f for f in report["findings"] if f["rule"] == "LAMBDA_TRACING")
+        group = next(g for g in report["workloads"] if any(r["arn"] == tracing["arn"] for r in g["resources"]))
+        self.assertIn(f'pill t4" href="#f-{render.anchor("LAMBDA_TRACING" + tracing["arn"])}"',
+                      render.workload_section(group, report["rules"]))
+        items = [f for f in report["findings"] if f["rule"] == "LAMBDA_NOT_OBSERVED"]
+        tiers = {f["tier"] for f in items}
+        self.assertEqual({1, 2}, tiers)
+        html = render.action_section("LAMBDA_NOT_OBSERVED", items)
+        self.assertIn(f"{sum(f['tier'] == 1 for f in items)} failing, nobody alerted; "
+                      f"{sum(f['tier'] == 2 for f in items)} nobody would be alerted", html)
+        self.assertEqual(len(items), html.count('<td class="name"><span class="dot'))
+
+    def test_names_differing_in_case_or_punctuation_get_different_anchors(self):
+        names = ("Lambda-logs-backup", "lambda-logs-backup", "lambda logs backup")
+        self.assertEqual(3, len({render.anchor(n) for n in names}))
+        self.assertEqual("lambda-logs-backup", render.anchor("lambda-logs-backup"))
+
+    def test_aws_services_and_instances_are_not_owners(self):
+        self.assertTrue(review.person("jane", {"type": "IAMUser"}))
+        for username, identity in (("i-0aaf39775d56f8efb", {"type": "AssumedRole"}),
+                                   ("ElasticLoadBalancing", {"type": "AssumedRole", "sessionContext": {"sessionIssuer": {
+                                       "arn": "arn:aws:iam::1:role/aws-service-role/x/AWSServiceRoleForElasticLoadBalancing"}}}),
+                                   ("lambda.amazonaws.com", {"type": "AWSService"})):
+            with self.subTest(username=username):
+                self.assertFalse(review.person(username, identity))
+
+    def test_a_workload_is_named_after_the_instance_not_its_volume(self):
+        data = self.instances(snapshot("admin"), ("i-1", "wazuh"))
+        inject(data, "ec2", "describe_volumes", [{"Volumes": [{"VolumeId": "vol-0385f369d7e639ee3", "Size": 8, "VolumeType": "gp3",
+                                                               "State": "in-use", "Attachments": [{"InstanceId": "i-1"}]}]}])
+        r = review.Review(review.Snapshot(data))
+        self.assertEqual("wazuh", r.workloads()[f"arn:aws:ec2:{self.REGION}:instance/i-1"])
+
+    def test_a_load_balancer_in_front_of_several_services_joins_none_of_them(self):
+        def labels(targets):
+            data = self.instances(snapshot("admin"), *[(t, t) for t in targets])
+            for call in data["calls"]:
+                if call["operation"] == "describe_target_health":
+                    call["pages"] = [{"TargetHealthDescriptions": [{"Target": {"Id": t}, "TargetHealth": {"State": "healthy"}}
+                                                                   for t in targets]}]
+            r = review.Review(review.Snapshot(data))
+            return r.workloads(), {t: f"arn:aws:ec2:{self.REGION}:instance/{t}" for t in targets}
+
+        shared, arns = labels(["i-a", "i-b"])
+        self.assertNotEqual(shared[arns["i-a"]] or "a", shared[arns["i-b"]] or "b")
+        single, arns = labels(["i-a"])
+        self.assertEqual("arv-lb-empty", single[arns["i-a"]])  # one target: the balancer and it are one workload
+
+    def test_not_alarm_in_a_composite_routes_nothing(self):
+        data = snapshot("admin")
+        alarms_call(data)["pages"][0]["CompositeAlarms"] = [{
+            "AlarmName": "arv-quiet", "AlarmRule": 'NOT ALARM("arv-alarm-no-action-errors")', "ActionsEnabled": True,
+            "AlarmActions": [f"arn:aws:sns:{self.REGION}:arv-alerts"]}]
+        self.assertIn(NOT_OBSERVED, keys(review.build(data)))
+
+    def test_an_alarm_on_the_services_target_group_watches_it(self):
+        data = snapshot("admin")
+        group = f"arn:aws:elasticloadbalancing:{self.REGION}:targetgroup/arv-svc/0123456789abcdef"
+        for call in data["calls"]:
+            for page in call["pages"] if call["operation"] == "describe_services" else []:
+                for service in page.get("services", []):
+                    if service["serviceName"] == "arv-plain-svc":
+                        service["loadBalancers"] = [{"targetGroupArn": group}]
+        self.assertIn(("ECS_NOT_OBSERVED", "arv-plain-svc"), keys(review.build(copy.deepcopy(data))))
+        alarms_call(data)["pages"][0]["MetricAlarms"].append({
+            "AlarmName": "arv-svc-unhealthy", "AlarmArn": f"arn:aws:cloudwatch:{self.REGION}:alarm:arv-svc-unhealthy",
+            "MetricName": "UnHealthyHostCount", "ActionsEnabled": True, "AlarmActions": [f"arn:aws:sns:{self.REGION}:arv-alerts"],
+            "Dimensions": [{"Name": "TargetGroup", "Value": "targetgroup/arv-svc/0123456789abcdef"},
+                           {"Name": "LoadBalancer", "Value": "app/arv/1"}]})
+        self.assertNotIn(("ECS_NOT_OBSERVED", "arv-plain-svc"), keys(review.build(data)))
+
+    def test_rest_apis_sharing_a_name_are_not_judged(self):
+        data = snapshot("admin")
+        inject(data, "apigateway", "get_rest_apis", [{"items": [{"id": "r1", "name": "arv-dup"}, {"id": "r2", "name": "arv-dup"}]}])
+        metrics(data, [{"Label": "AWS/ApiGateway|Count|Sum|arv-dup", "Timestamps": ["2026-12-04T00:00:00Z"], "Values": [10.0]},
+                       {"Label": "AWS/ApiGateway|5XXError|Sum|arv-dup", "Timestamps": ["2026-12-04T00:00:00Z"], "Values": [9.0]}])
+        report = review.build(data)
+        self.assertFalse([f for f in report["findings"] if f["name"] == "arv-dup"])
+        self.assertEqual({"unknown"}, {r["cells"][0][1] for r in report["monitoring"] if r["name"] == "arv-dup"})
+
+    def test_one_error_is_singular(self):
+        data = snapshot("admin")
+        for call in data["calls"]:
+            for page in call["pages"] if call["operation"] == "get_metric_data" else []:
+                for result in page.get("MetricDataResults", []):
+                    if result["Label"] == "AWS/Lambda|Errors|Sum|arv-failing":
+                        result["Timestamps"], result["Values"] = ["2026-12-04T00:00:00Z"], [1.0]
+                    if result["Label"] == "AWS/Lambda|Invocations|Sum|arv-failing":
+                        result["Timestamps"], result["Values"] = ["2026-12-04T00:00:00Z"], [5.0]
+        [errors] = [f for f in review.build(data)["findings"] if f["rule"] == "LAMBDA_ERRORS" and f["name"] == "arv-failing"]
+        self.assertTrue(errors["detail"].startswith("1 error in 5 invocations"), errors["detail"])
+
+    def test_one_box_per_trigger_and_back_links_stay_in_the_drawing(self):
+        fn, queue = f"arn:aws:lambda:{self.REGION}:function:arv-a", f"arn:aws:sqs:{self.REGION}:arv-q"
+        rule_arn = f"arn:aws:events:{self.REGION}:rule/Event_RDSStart"
+        edges = [[rule_arn, fn, "invokes (events.amazonaws.com)"], ["rule:Event_RDSStart", fn, "triggers"],
+                 [queue, fn, "triggers"], [fn, queue, "destination OnFailure"]]
+        group = {"name": "arv-a", "resources": [{"arn": fn, "name": "arv-a", "type": "function", "tier": None, "rules": []},
+                                                 {"arn": queue, "name": "arv-q", "type": "queue", "tier": None, "rules": []}],
+                 "edges": edges, "outside": {ref: review.outside_label(ref) for ref in (rule_arn, "rule:Event_RDSStart")}}
+        svg = render.flow(group)
+        self.assertEqual(1, svg.count(">rule Event_RDSStart</text>"))
+        width, height = (int(v) for v in re.search(r'viewBox="0 0 (\d+) (\d+)"', svg).groups())
+        for path in re.findall(r'<path d="M([^"]+)"', svg):
+            numbers = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", path)]
+            self.assertTrue(all(0 <= x <= width for x in numbers[0::2]) and all(0 <= y <= height for y in numbers[1::2]), path)
+        alone = {"name": render.ALONE, "stacks": [], "resources": [], "edges": [[rule_arn, fn, "triggers"]]}
+        self.assertNotIn("Linked by", render.reason(alone))
+
+
 class StandaloneSkillTest(unittest.TestCase):
     def test_the_skill_runs_without_the_harness_beside_it(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -846,7 +975,7 @@ class RenderTest(unittest.TestCase):
         self.assertNotIn("data-copy=", html)
         self.assertIn("Cannot be undone.", html)
         self.assertIn("Change (irreversible)", html)
-        self.assertIn('data-copy="s-lambda-not-observed"', render.page(report))  # reversible fixes keep the bulk copy
+        self.assertIn(f'data-copy="s-{render.anchor("LAMBDA_NOT_OBSERVED")}"', render.page(report))  # reversible fixes keep the bulk copy
 
     def test_unused_cost_is_grouped_by_kind(self):
         report = review.build(snapshot("admin"))
@@ -948,6 +1077,21 @@ class CollectTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             collect.list_regions(session)
         self.assertEqual({threading.current_thread().name}, threads)
+
+    def test_list_regions_survives_a_caller_that_may_not_list_buckets(self):
+        class Client:
+            def __getattr__(self, operation):
+                if operation == "list_buckets":
+                    def denied(**params):
+                        raise ClientError({"Error": {"Code": "AccessDenied", "Message": "no"}}, operation)
+                    return denied
+                return lambda **params: {"Regions": [{"RegionName": "us-east-1"}]}
+
+        session = SimpleNamespace(client=lambda service, region_name=None: Client(), get_available_regions=lambda s: [])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(0, collect.list_regions(session))
+        self.assertIn("s3: buckets not listed (AccessDenied)", out.getvalue())
 
     def test_response_metadata_is_dropped(self):
         record = self.collector(FakeClient(response={"Policy": "{}"})).call("lambda", "get_policy", FunctionName="f")

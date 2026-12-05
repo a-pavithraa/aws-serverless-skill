@@ -7,6 +7,7 @@ Can't see (denied calls), Decisions. Long lists are paged in the browser. Withou
 shows, one after another.
 """
 
+import hashlib
 import json
 import re
 from datetime import date
@@ -334,7 +335,11 @@ def plural(n, word, many=None):
 
 
 def anchor(text):
-    return "".join(c if c.isalnum() else "-" for c in str(text)).strip("-").lower()
+    """An id or file name for the text. Names that differ only in case or punctuation would share a slug, so any text
+    the slug changes gets a short hash of itself."""
+    text = str(text)
+    slug = "".join(c if c.isalnum() else "-" for c in text).strip("-").lower()
+    return slug if slug == text else f"{slug}-{hashlib.sha1(text.encode('utf-8')).hexdigest()[:6]}"
 
 
 def dot(tier):
@@ -408,9 +413,13 @@ def flow(group):
     resources = {r["arn"]: r for r in group["resources"]}
     folded = {r["arn"] for r in group["resources"] if r["type"] == "log_group"}
     nodes = {arn: r for arn, r in resources.items() if arn not in folded}
-    for ref, label in group["outside"].items():
-        nodes[ref] = {"arn": ref, "name": label, "type": "outside", "tier": None, "rules": []}
-    edges = [(s, d, k) for s, d, k in group["edges"] if s in nodes and d in nodes and s != d]
+    same = {}  # one trigger reached two ways (a resource policy's ARN and a rule's target) is one box
+    for ref, label in sorted(group["outside"].items()):
+        same.setdefault(label, ref)
+        nodes[same[label]] = {"arn": same[label], "name": label, "type": "outside", "tier": None, "rules": []}
+    one = {ref: same[label] for ref, label in group["outside"].items()}
+    edges = sorted({(one.get(s, s), one.get(d, d), k) for s, d, k in group["edges"]})
+    edges = [(s, d, k) for s, d, k in edges if s in nodes and d in nodes and s != d]
     if not edges or len(nodes) > 24:
         return ""
     depth = {n: 0 for n in nodes}
@@ -431,17 +440,28 @@ def flow(group):
             pos[n] = (8 + col * (bw + gx), 8 + row * (bh + gy))
     width = 16 + len(columns) * (bw + gx) - gx
     height = 16 + max(len(m) for m in columns.values()) * (bh + gy) - gy
+    back = any(pos[d][0] <= pos[s][0] for s, d, _ in edges)  # a cycle, or a link within one column
+    below = height + 6
+    if back:
+        height += 44
     parts = ['<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">'
              '<path d="M0,0 L8,4 L0,8 z" fill="#7d8c93"/></marker></defs>']
     for s, d, kind in edges:
         (x1, y1), (x2, y2) = pos[s], pos[d]
-        x1, y1, x2, y2 = x1 + bw, y1 + bh / 2, x2, y2 + bh / 2
-        bend = max(abs(x2 - x1) / 2, 30)
         dash = ' stroke-dasharray="4 3"' if "dead-letter" in kind or "OnFailure" in kind else ""
-        parts.append(f'<path d="M{x1:.0f},{y1:.0f} C{x1 + bend:.0f},{y1:.0f} {x2 - bend:.0f},{y2:.0f} {x2 - 2:.0f},{y2:.0f}" '
+        if x2 <= x1:  # back: leave from the bottom, run under the boxes, come up into the target
+            x1, y1, x2, y2 = x1 + bw / 2, y1 + bh, x2 + bw / 2, y2 + bh + 2
+            path = f"M{x1:.0f},{y1:.0f} C{x1:.0f},{below + 30:.0f} {x2:.0f},{below + 30:.0f} {x2:.0f},{y2:.0f}"
+            label_y = below + 30
+        else:
+            x1, y1, x2, y2 = x1 + bw, y1 + bh / 2, x2, y2 + bh / 2
+            bend = max(abs(x2 - x1) / 2, 30)
+            path = f"M{x1:.0f},{y1:.0f} C{x1 + bend:.0f},{y1:.0f} {x2 - bend:.0f},{y2:.0f} {x2 - 2:.0f},{y2:.0f}"
+            label_y = (y1 + y2) / 2 - 4
+        parts.append(f'<path d="{path}" '
                      f'fill="none" stroke="#7d8c93" stroke-width="1.3"{dash} marker-end="url(#arrow)"><title>{esc(kind)}</title></path>')
         label = link_label(kind)[0]
-        parts.append(f'<text x="{(x1 + x2) / 2:.0f}" y="{(y1 + y2) / 2 - 4:.0f}" text-anchor="middle" font-size="10.5" '
+        parts.append(f'<text x="{(x1 + x2) / 2:.0f}" y="{label_y:.0f}" text-anchor="middle" font-size="10.5" '
                      f'font-family="Segoe UI,system-ui,sans-serif" fill="#41525c" stroke="#fff" stroke-width="3" '
                      f'paint-order="stroke">{esc(label)}</text>')
     for n, (x, y) in sorted(pos.items()):
@@ -480,6 +500,8 @@ def connections(group):
 
 
 def reason(group):
+    if group["name"] == ALONE:
+        return "Linked to no other reviewed resource; arrows here come from triggers outside the review"
     parts = []
     if group["stacks"]:
         parts.append(("Same CloudFormation stack: " if len(group["stacks"]) == 1 else "CloudFormation stacks: ")
@@ -727,6 +749,12 @@ def command(label, text):
             f'<button class="btn cmd" type="button">Copy</button></div>')
 
 
+def tier_counts(items):
+    """'1 failing, nobody alerted; 9 configuration': the worst tier alone would make every resource look urgent."""
+    counts = {t: sum(1 for f in items if f["tier"] == t) for t in ORDER}
+    return "; ".join(f"{n} {TIERS[t][0].lower()}" for t, n in counts.items() if n)
+
+
 def action_section(rule, items, open_=False):
     rank = {t: i for i, t in enumerate(ORDER)}
     worst = min((f["tier"] for f in items), key=rank.get)
@@ -751,14 +779,14 @@ def action_section(rule, items, open_=False):
     def row(f):
         change = (f'<div class="cmdline small">Change: in stack {esc(f["stack"])}, edit the template.</div>' if f["stack"] else
                   command(change_label(f["rule"]), f["fix_command"]) if f["fix_command"] else "")
-        return (f'<tr><td class="name"><a href="#f-{esc(anchor(f["rule"] + f["arn"]))}">{esc(f["name"])}</a>'
+        return (f'<tr><td class="name">{dot(f["tier"])}<a href="#f-{esc(anchor(f["rule"] + f["arn"]))}">{esc(f["name"])}</a>'
                 f'<div class="why">{esc(f["detail"])}</div>{sparkline(f.get("series"))}</td>'
                 f'<td>{esc(f["workload"]) or "<span class=small>none</span>"}</td><td>{esc(f["owner"])}</td>'
                 f'<td>{command("Check", f["repro"])}{change}</td></tr>')
 
     refs = ", ".join(x for x in (first["control"] and f"Security Hub {first['control']}", first["harness"]) if x)
     return f"""<details class="task fold" id="a-{esc(anchor(rule))}"{' open' if open_ else ''}><summary>{dot(worst)}
-<div><h3>{esc(ACTIONS.get(rule, first['title']))}</h3><span class="small">{esc(TIERS[worst][0])}</span></div>
+<div><h3>{esc(ACTIONS.get(rule, first['title']))}</h3><span class="small">{esc(tier_counts(items))}</span></div>
 <span class="small">{plural(len(items), 'resource')}</span></summary>
 <div class="body"><p>{esc(first['title'])}. {esc(first['why'])}{' (' + esc(refs) + ')' if refs else ''}</p>
 <div class="steps"><div class="step"><h4>Check (read-only)</h4><p>Confirm it on {esc(first['name'])} before changing anything.</p>
@@ -872,7 +900,7 @@ reaches anyone. The rating is computed from these columns and the findings, not 
 
 def workload_section(group, rules, open_=False):
     def pills(r):
-        return "".join(f'<a class="pill {tier_class(r["tier"])}" href="#f-{esc(anchor(rule + r["arn"]))}">'
+        return "".join(f'<a class="pill {tier_class(r["tiers"].get(rule, r["tier"]))}" href="#f-{esc(anchor(rule + r["arn"]))}">'
                        f'{esc(rules[rule]["title"])}</a>'
                        for rule in r["rules"]) or '<span class="small">fine</span>'
 
@@ -1090,6 +1118,13 @@ def investigation(f, account, region, day):
             + f"Question: {QUESTIONS[f['rule']]} Start with this read-only check: {f['repro']}")
 
 
+def owner_note(f):
+    if f["owner"] == "unknown":
+        return ("Owner unknown: no owner tag, stack or CloudTrail creator"
+                + (f" ({f['owner_source']})" if f["owner_source"] else "") + "; a decision records the real one.")
+    return f"Likely owner from {f['owner_source']}; a decision records the real one."
+
+
 def finding_row(f, today, report=None):
     owner = "" if f["owner"] == "unknown" else f["owner"]
     pills = "".join([
@@ -1120,7 +1155,7 @@ def finding_row(f, today, report=None):
     return f"""<details class="row fold" id="f-{esc(anchor(f['rule'] + f['arn']))}" data-id="{esc(f['rule'])}" data-resource="{esc(f['arn'])}" data-tier="{f['tier']}" data-type="{esc(f['type'])}">
 <summary>{dot(f['tier'])}<b>{esc(f['title'])}</b><span class="name">{esc(f['name'])}</span><span class="small">{esc(f.get('last_seen') if f['rule'] in FAILURES else '')}</span><span>{esc(f['owner'])}</span>{state}</summary>
 <div class="row-body"><div><p>{esc(f['detail'])}</p><p class="why">{esc(f['why'])}{' (' + esc(refs) + ')' if refs else ''}</p>{expired}
-<p>{pills} <span class="small">Likely owner from {esc(f['owner_source'])}; a decision records the real one.</span></p>{command("Check", f["repro"])}{change}{ask}</div>{decide}</div></details>"""
+<p>{pills} <span class="small">{esc(owner_note(f))}</span></p>{command("Check", f["repro"])}{change}{ask}</div>{decide}</div></details>"""
 
 
 def findings_panel(open_, today, report):

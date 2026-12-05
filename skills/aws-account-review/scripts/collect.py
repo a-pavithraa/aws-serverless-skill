@@ -18,6 +18,7 @@ request (one request per region). Cost Optimization Hub recommendations are free
 import argparse
 import json
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -116,11 +117,14 @@ class Collector:
         self.config = Config(retries={"max_attempts": 10, "mode": "adaptive"})
         self.clients = {}
         self.calls = []
+        self.lock = threading.Lock()  # each() calls from 8 threads; a boto3 session is not thread-safe
 
     def client(self, service):
-        if service not in self.clients:
-            self.clients[service] = self.session.client(service, region_name=GLOBAL.get(service, self.region), config=self.config)
-        return self.clients[service]
+        with self.lock:
+            if service not in self.clients:
+                self.clients[service] = self.session.client(service, region_name=GLOBAL.get(service, self.region),
+                                                            config=self.config)
+            return self.clients[service]
 
     def call(self, service, operation, **params):
         record = {"service": service, "operation": operation, "params": params, "status": "ok", "pages": []}
@@ -140,7 +144,8 @@ class Collector:
             record["message"] = str(error)[:300]
         except botocore.exceptions.BotoCoreError as error:
             record["status"], record["code"], record["message"] = "error", type(error).__name__, str(error)[:300]
-        self.calls.append(record)
+        with self.lock:
+            self.calls.append(record)
         return record
 
     @staticmethod
@@ -303,7 +308,11 @@ def list_regions(session):
     except ClientError:
         regions = session.get_available_regions("lambda")
     probes = (("lambda", "list_functions", {"MaxItems": 50}, "Functions"), ("sqs", "list_queues", {"MaxResults": 50}, "QueueUrls"),
-              ("ecs", "list_clusters", {"maxResults": 50}, "clusterArns"), ("logs", "describe_log_groups", {"limit": 50}, "logGroups"))
+              ("ecs", "list_clusters", {"maxResults": 50}, "clusterArns"), ("logs", "describe_log_groups", {"limit": 50}, "logGroups"),
+              ("ec2", "describe_instances", {"MaxResults": 50}, "Reservations"),
+              ("elbv2", "describe_load_balancers", {"PageSize": 50}, "LoadBalancers"),
+              ("stepfunctions", "list_state_machines", {"maxResults": 50}, "stateMachines"))
+    columns = [service for service, _, _, _ in probes]
 
     # clients are made here, not in the threads: a boto3 session is not thread-safe
     clients = {(service, region): session.client(service, region_name=region)
@@ -321,7 +330,11 @@ def list_regions(session):
         return region, row
 
     s3 = session.client("s3")
-    buckets = [b["Name"] for b in s3.list_buckets().get("Buckets", [])]
+    try:
+        buckets = [b["Name"] for b in s3.list_buckets().get("Buckets", [])]
+    except (ClientError, botocore.exceptions.BotoCoreError) as error:
+        buckets = []
+        print(f"s3: buckets not listed ({getattr(error, 'response', {}).get('Error', {}).get('Code', type(error).__name__)})")
 
     def where(bucket):
         try:
@@ -332,12 +345,12 @@ def list_regions(session):
     with ThreadPoolExecutor(max_workers=8) as pool:
         rows = dict(pool.map(count, regions))
         located = list(pool.map(where, buckets))
-    print(f"{'region':16} {'lambda':>7} {'sqs':>7} {'ecs':>7} {'logs':>7} {'s3':>5}")
+    print(f"{'region':16} " + " ".join(f"{c:>13}" for c in columns + ["s3"]))
     for region in sorted(set(regions) | set(located)):
         row = rows.get(region, {})
-        cells = [row.get(s, "-") for s in ("lambda", "sqs", "ecs", "logs")] + [str(located.count(region))]
+        cells = [row.get(s, "-") for s in columns] + [str(located.count(region))]
         if any(c not in ("0", "-") for c in cells):
-            print(f"{region:16} " + " ".join(f"{c:>7}" for c in cells[:4]) + f" {cells[4]:>5}")
+            print(f"{region:16} " + " ".join(f"{c:>13}" for c in cells))
     print("Regions not listed hold none of these. Review each listed region with --region.")
     return 0
 

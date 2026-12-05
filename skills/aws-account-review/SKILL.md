@@ -106,7 +106,7 @@ Lead your summary with tier 1 and the owner's answer to the question above. Say 
 
 Each finding has the CLI command that reproduces it. Run two or three of them yourself before presenting the report; if one disagrees with the report, the snapshot is stale or a rule is wrong. Say which.
 
-Owners come from tags (`owner`, `team`, `project`…), then CloudFormation stack, then the CloudTrail creator (last 90 days only), else `unknown` with a hint from the name (`test`, `-dev`, `copy`). `unknown` is a finding for the owner to settle, not a reason to delete. Resources AWS services create and maintain (Quick Setup, canaries, Control Tower, CloudTrail and Config buckets, `cf-templates-*`) are listed with their creation date and not reviewed: the account cannot fix them, though an old `cf-templates-*` or `elasticbeanstalk-*` bucket may be a leftover worth deleting.
+Owners come from tags (`owner`, `team`, `project`…), then CloudFormation stack, then the CloudTrail creator when it is a person, not an AWS service or an EC2 instance acting through its role (last 90 days only), else `unknown` with a hint from the name (`test`, `-dev`, `copy`). `unknown` is a finding for the owner to settle, not a reason to delete. Resources AWS services create and maintain (Quick Setup, canaries, Control Tower, CloudTrail and Config buckets, `cf-templates-*`) are listed with their creation date and not reviewed: the account cannot fix them, though an old `cf-templates-*` or `elasticbeanstalk-*` bucket may be a leftover worth deleting.
 
 ## Decisions and the baseline
 

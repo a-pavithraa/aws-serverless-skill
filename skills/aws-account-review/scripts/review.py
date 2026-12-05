@@ -169,6 +169,9 @@ RULES = {
              "Confirm with the owner, then delete (export data first)."),
 }
 RULE_ORDER = {rule: index for index, rule in enumerate(RULES)}
+# what a workload is named after: what does the work, never a volume, address or log group when anything else is there
+NAME_RANK = {kind: 0 for kind in ("function", "service", "queue", "state_machine", "api")}
+NAME_RANK.update({kind: 1 for kind in ("instance", "load_balancer", "event_rule", "connect_instance", "cluster", "bucket", "topic")})
 TOPIC = "<arn-of-a-topic-someone-receives>"
 # CLI that applies the fix to one resource; it changes the account, so the owner runs it, never the review.
 FIX_COMMANDS = {
@@ -337,6 +340,13 @@ def named(item, key):
     return next((t["Value"] for t in item.get("Tags", []) if t.get("Key") == "Name" and t.get("Value")), item[key])
 
 
+def person(username, identity):
+    """Could this CloudTrail caller be someone to ask? Not an AWS service, a service-linked role or an EC2 instance
+    acting through its instance profile (its session name is the instance ID)."""
+    return not (identity.get("type") == "AWSService" or identity.get("invokedBy", "").endswith("amazonaws.com")
+                or "AWSServiceRoleFor" in json.dumps(identity) or re.fullmatch(r"i-[0-9a-f]{8,17}", username or ""))
+
+
 def to_dt(value):
     if value is None:
         return None
@@ -408,9 +418,12 @@ class Review:
         for event in self.s.items("cloudtrail", "lookup_events", "Events"):
             names = {r.get("ResourceName", "") for r in event.get("Resources", [])}
             try:
-                params = json.loads(event.get("CloudTrailEvent", "{}")).get("requestParameters") or {}
+                full = json.loads(event.get("CloudTrailEvent", "{}"))
             except ValueError:
-                params = {}
+                full = {}
+            if not person(event.get("Username", ""), full.get("userIdentity") or {}):
+                continue
+            params = full.get("requestParameters") or {}
             names |= {str(params[k]) for k in keys if params.get(k)}
             when = str(event.get("EventTime", ""))
             for name in names - {""}:
@@ -437,8 +450,9 @@ class Review:
     def load_composites(self):
         """Child alarm name -> composite alarms whose rule fires on it, nested composites included."""
         composites = self.s.items("cloudwatch", "describe_alarms", "CompositeAlarms")
-        children = {c["AlarmName"]: {ref.rsplit(":alarm:", 1)[-1] for ref in
-                                     re.findall(r'ALARM\(\s*"?([^")]+?)"?\s*\)', c.get("AlarmRule", ""))}
+        children = {c["AlarmName"]: {ref.rsplit(":alarm:", 1)[-1] for negated, ref in
+                                     re.findall(r'(NOT\s*\(?\s*)?\bALARM\(\s*"?([^")]+?)"?\s*\)', c.get("AlarmRule", ""))
+                                     if not negated}  # NOT ALARM(x) fires while x is fine
                     for c in composites}
         by_name = {c["AlarmName"]: c for c in composites}
         parents = {}
@@ -733,7 +747,13 @@ class Review:
                 x = parent[x]
             return x
 
+        fronts = {}
         for src, dst, kind in self.edges:
+            if kind == "routes to" and dst in self.resources:
+                fronts.setdefault(src, set()).add(dst)
+        for src, dst, kind in self.edges:
+            if kind == "routes to" and len(fronts.get(src, ())) > 1:
+                continue  # shared: it joins none of them, as reach_from does for a scope
             if kind != "alarm action" and src in self.resources and dst in self.resources:
                 parent[find(src)] = find(dst)
         stacks = {}
@@ -750,9 +770,8 @@ class Review:
         for members in groups.values():
             stack = sorted({self.stacks.get(a) for a in members} - {None})
             project = sorted({v for a in members for k, v in self.tags.get(a, {}).items() if k.lower() == "project"})
-            names = sorted(self.resources[a]["name"] for a in members
-                           if self.resources[a]["type"] in ("function", "service", "queue"))
-            name = (stack or project or names or sorted(self.resources[a]["name"] for a in members))[0]
+            names = sorted((NAME_RANK.get(self.resources[a]["type"], len(NAME_RANK)), self.resources[a]["name"]) for a in members)
+            name = (stack or project or [n for _, n in names])[0]
             for arn in members:
                 label[arn] = name if len(members) > 1 or stack or project else ""
         return label
@@ -925,7 +944,7 @@ class Review:
             bad_days = sorted(day for day, err in errors.items() if err and calls.get(day) and err / calls[day] > ERROR_RATE)
             if bad_days:
                 failing = True
-                add("LAMBDA_ERRORS", res, f"{int(sum(errors.values()))} errors in {int(sum(calls.values()))} invocations; "
+                add("LAMBDA_ERRORS", res, f"{plural(int(sum(errors.values())), 'error')} in {plural(int(sum(calls.values())), 'invocation')}; "
                                           f"{len(bad_days)} day(s) above 10 %, first {bad_days[0][:10]}, last {self.ago(bad_days[-1])}",
                     self.stats_cmd("AWS/Lambda", "Errors", "Sum", "FunctionName", name), days={d[:10] for d in bad_days})
             throttled = self.daily("AWS/Lambda", "Throttles", "Sum", name) or {}
@@ -1000,8 +1019,13 @@ class Review:
             state[arn] = {"live": live, "failing": bool(by_day), "now": bool(by_day) and self.recent(max(by_day)),
                           "observed": observed, "route": why if observed else ""}
 
+        rest_names = [r["name"] for r in self.by_type("api") if r["raw"]["kind"] == "rest"]
         for res in self.by_type("api"):
             raw, name = res["raw"], res["name"]
+            if raw["kind"] == "rest" and rest_names.count(name) > 1:
+                # CloudWatch keys REST API metrics by name: whose errors these are cannot be told
+                state[res["arn"]] = {"live": None, "failing": False, "observed": None, "shared_name": True}
+                continue
             dimension, value = ("ApiName", name) if raw["kind"] == "rest" else ("ApiId", raw["id"])
             requests = self.daily("AWS/ApiGateway", "Count", "Sum", name)
             live = None if requests is None else sum(requests.values()) > 0
@@ -1132,8 +1156,10 @@ class Review:
             if failing:
                 add("ECS_UNSTABLE", res, f"running {raw.get('runningCount')} of {raw.get('desiredCount')} desired",
                     f"{describe} --query \"services[].[desiredCount,runningCount,deployments[].rolloutState]\"")
-            observed, why = self.reach(lambda dims, n=name, c=cluster: ("ServiceName", n) in dims
-                                       and all(v == c for k, v in dims if k == "ClusterName"))
+            groups = {b["targetGroupArn"].split(":", 5)[-1] for b in raw.get("loadBalancers", []) if b.get("targetGroupArn")}
+            observed, why = self.reach(lambda dims, n=name, c=cluster, g=groups: (
+                ("ServiceName", n) in dims and all(v == c for k, v in dims if k == "ClusterName"))
+                or any(k == "TargetGroup" and v in g for k, v in dims))
             if live and observed is False:
                 add("ECS_NOT_OBSERVED", res, why, self.alarm_query(name))
             definition = self.task_definitions.get(raw.get("taskDefinition"))
@@ -1330,6 +1356,8 @@ def outside_label(ref):
     for prefix, kind in (("rule:", "rule"), ("schedule:", "schedule"), ("principal:", "service")):
         if ref.startswith(prefix):
             return f"{kind} {ref.removeprefix(prefix)}"
+    if ref.startswith("arn:aws:events:") and ":rule/" in ref:  # the same rule as rule:NAME from its targets
+        return "rule " + ref.rsplit("/", 1)[-1]
     if ref.startswith("arn:aws:execute-api:"):
         return "API " + ref.split(":")[5].split("/")[0]
     if ":dynamodb:" in ref and "/stream/" in ref:  # the stream label is a timestamp, with colons of its own
@@ -1458,7 +1486,8 @@ def groups(review, labels, findings):
             tiers = sorted({f["tier"] for f in open_by_arn.get(arn, [])}, key=TIER_RANK.get)
             resources.append({"arn": arn, "name": res["name"], "type": res["type"], "owner": review.owner(res)[0],
                               "tier": tiers[0] if tiers else None,
-                              "rules": sorted({f["rule"] for f in open_by_arn.get(arn, [])}, key=RULE_ORDER.get)})
+                              "rules": sorted({f["rule"] for f in open_by_arn.get(arn, [])}, key=RULE_ORDER.get),
+                              "tiers": {f["rule"]: f["tier"] for f in open_by_arn.get(arn, [])}})
         edges = sorted({(str(src), str(dst), kind) for src, dst, kind in review.edges
                         if kind not in ("alarm action", "logs to") and src and dst and (src in inside or dst in inside)})
         outside = {ref: outside_label(ref) for edge in edges for ref in edge[:2] if ref not in inside}
