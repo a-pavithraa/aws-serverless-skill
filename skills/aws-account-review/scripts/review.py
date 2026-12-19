@@ -2,12 +2,14 @@
 """Review a snapshot from collect.py: findings ranked by harm, owners, and a self-contained HTML report.
 
 Usage:
-    python review.py SNAPSHOT [--baseline baseline.json] [--prowler prowler.ocsf.json] --html report.html [--json findings.json]
+    python review.py SNAPSHOT [--baseline PATH | --no-baseline] [--prowler prowler.ocsf.json] --html report.html [--json findings.json]
                      [--evidence evidence.json] [--notes notes.json]
 
 --evidence writes what the agent needs to explain the worst workloads; the agent writes notes.json from it (see
 SKILL.md) and --notes renders those notes, labelled as the agent's, after checking every finding they cite exists
 and that their command only reads.
+
+Decisions come from baseline.json beside --html, where serve.py saves them, unless --baseline names another file.
 
 Offline and deterministic: the same snapshot (and baseline) gives the same bytes. "Today" is the
 snapshot's collection date, so baseline expiry and runtime deprecation are judged as of collection.
@@ -34,7 +36,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / "aws-iac-team-harness" / "scripts"))
 sys.path.insert(0, str(HERE))
-try:  # reused unchanged from aws-iac-team-harness; only --baseline needs it
+try:  # reused unchanged from aws-iac-team-harness; only decisions need it
     import baseline  # noqa: E402
 except ImportError:
     baseline = None
@@ -2188,10 +2190,11 @@ def build(data, entries=(), prowler=None, notes=(), scope=None, brief=None):
     if entries and baseline is None:
         raise ValueError("--baseline needs the aws-iac-team-harness skill installed beside this one")
     entries = baseline.validate(list(entries)) if baseline else []
-    # A scoped page exports only its own changes, so it never carries other teams' decisions.
-    decisions = [] if members is not None else entries
     # A decision about another account or region, or outside the scope, is neither matched nor retired here.
+    loaded = entries
     entries = [e for e in entries if e["root"] == root and (members is None or e.get("resource") in members)]
+    # A scoped page never carries other teams' decisions; an unscoped one carries all, so its export loses none.
+    decisions = loaded if members is None else entries
     checked = [f for f in findings if f["status"] == "FAIL"]
     # One result per rule the review evaluated, PASS when nothing failed: the matcher takes a result as proof the
     # rule was checked here, so decisions on findings that are gone are retired. TAG_MISSING exists only in a
@@ -2261,7 +2264,9 @@ def build(data, entries=(), prowler=None, notes=(), scope=None, brief=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("snapshot", type=Path)
-    parser.add_argument("--baseline", type=Path, help="baseline.json in the aws-iac-team-harness format")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--baseline", type=Path, help="the decisions to apply; default: baseline.json beside --html, if there is one")
+    source.add_argument("--no-baseline", action="store_true", help="apply no decisions, even if baseline.json is there")
     parser.add_argument("--html", type=Path, help="the report; with --by-tag, the index page, the teams' files beside it")
     parser.add_argument("--json", type=Path)
     parser.add_argument("--prowler", type=Path, help="Prowler output for the same account (prowler aws -M json-ocsf)")
@@ -2290,6 +2295,9 @@ def main(argv=None):
         if unsupported:
             parser.error(f"--by-tag writes one report and summary per team; it does not take {', '.join(unsupported)}")
     entries = []
+    beside = args.html.with_name("baseline.json")
+    if not args.baseline and not args.no_baseline and beside.exists():
+        args.baseline = beside
     if args.baseline:
         # A missing file must not pass for a first review: the report would show every decided finding as open again.
         if not args.baseline.is_file():
@@ -2302,12 +2310,29 @@ def main(argv=None):
         if not isinstance(loaded, dict) or not isinstance(loaded.get("findings"), list):
             parser.error(f"--baseline {args.baseline}: not a baseline.json; it needs a \"findings\" list")
         entries = loaded["findings"]
+        if entries and baseline is None:
+            parser.error(f"--baseline needs the aws-iac-team-harness skill installed beside this one to apply {args.baseline}: "
+                         "install it, or pass --no-baseline to review without the decisions")
+        try:
+            entries = baseline.validate(entries) if entries else []
+        except ValueError as error:
+            parser.error(f"--baseline {args.baseline}: {error}")
+        print(f"{len(entries)} decision(s) loaded from {args.baseline.resolve()}")
     prowler = json.loads(args.prowler.read_text(encoding="utf-8")) if args.prowler else None
     written = json.loads(args.notes.read_text(encoding="utf-8")) if args.notes else {}
     notes = written.get("notes", [])
     brief = {k: written[k] for k in ("decisions", "question") if k in written}
+    # the page must save to the file this review read, so the choice goes with the command
+    where = (" --no-baseline" if args.no_baseline else
+             f' --baseline "{args.baseline.resolve()}"' if args.baseline and args.baseline.resolve() != beside.resolve() else "")
+
+    def serve(page):
+        return f'To read it with the owner: python "{HERE / "serve.py"}" start "{page}"{where}'
     if args.by_tag:
-        return by_tag(data, args.by_tag, entries, prowler, args.html)
+        code = by_tag(data, args.by_tag, entries, prowler, args.html)
+        if code == 0:
+            print(serve("TEAM-REPORT.html"))
+        return code
     report = build(data, entries, prowler, notes, args.scope, brief)
     if args.evidence:
         args.evidence.write_text(json.dumps(evidence(report), indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
@@ -2326,6 +2351,7 @@ def main(argv=None):
           f"from {len(entries)} decision(s) loaded "
           f"({expired} expired, {len(report['retired'])} finding(s) gone, {len(report['unverified_decisions'])} not checkable), "
           f"{len(report['coverage'])} API(s) not readable -> {args.html}")
+    print(serve(args.html.resolve()))
     return 0
 
 

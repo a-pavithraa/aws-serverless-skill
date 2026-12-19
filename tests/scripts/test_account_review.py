@@ -20,6 +20,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
 from botocore.exceptions import ClientError
@@ -910,7 +911,7 @@ class ServeTest(unittest.TestCase):
         self.assertIn("<script>window.REVIEW_AGENT = {", page)
         self.assertNotIn("<script>window.REVIEW_AGENT = {", self.report.read_text(encoding="utf-8"))
         self.assertIn('<aside id="agent-panel" aria-label="Conversation with the agent" hidden>', page)  # the script shows it
-        self.assertIn('class="btn agent send-baseline" type="button" hidden', page)
+        self.assertIn('save-decisions when-served" type="button" hidden', page)
         self.assertIn('data-intent="fix">Suggest a fix</button>', page)
         self.assertEqual(403, self.request("/")[0])
         self.assertEqual(403, self.request("/?t=wrong")[0])
@@ -939,11 +940,116 @@ class ServeTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             serve.reply(self.report, "to nothing", to=99)
 
-    def test_decisions_arrive_in_the_baseline_format(self):
-        entry = {"id": self.finding["rule"], "root": "111122223333:us-west-2", "resource": self.finding["arn"],
-                 "owner": "team-a", "reason": "accept until: migrating, TICKET-1", "expires": "2027-01-31"}
-        self.assertEqual(200, self.request("/send", {"text": "", "items": [{"kind": "decisions", "findings": [entry]}]})[0])
-        self.assertEqual([entry], self.poll()[1]["messages"][0]["items"][0]["findings"])
+    def entry(self, finding=None, **changes):
+        finding = finding or self.finding
+        return {"id": finding["rule"], "root": "111122223333:us-west-2", "resource": finding["arn"], "owner": "team-a",
+                "reason": "accept until: migrating, TICKET-1", "expires": "2027-01-31", **changes}
+
+    def change(self, was, now, **headers):
+        status, body = self.request("/decisions", {"changes": [{"was": was, "now": now}]}, **headers)
+        return status, json.loads(body)
+
+    def saved(self):
+        return json.loads((self.tmp / "baseline.json").read_text(encoding="utf-8"))["findings"]
+
+    def served(self):
+        page = self.request("/?t=" + parse_qs(urlsplit(self.url).query)["t"][0])[1]
+        return json.loads(page.split("window.REVIEW_AGENT = ", 1)[1].split(";</script>", 1)[0])["decisions"]
+
+    def test_a_decision_is_saved_shown_on_reload_replaced_and_reopened(self):
+        elsewhere = self.entry(root="111122223333:eu-west-1")
+        (self.tmp / "baseline.json").write_text(json.dumps({"note": "kept", "findings": [elsewhere]}), encoding="utf-8")
+        first, second = self.entry(reason="accept until: </script><b>"), self.entry(reason="fix by", owner="team-b")
+
+        self.assertEqual((200, {"saved": 1, "reopened": 0, "decisions": [first]}), self.change(None, first))
+        self.assertEqual([first], self.served()["entries"])  # and nothing of the other region
+        self.assertEqual(200, self.change(first, second)[0])
+        self.assertEqual([elsewhere, second], self.saved())
+        backup = json.loads((self.tmp / "baseline.json.bak").read_text(encoding="utf-8"))
+        self.assertEqual([elsewhere, first], backup["findings"])
+        self.assertEqual((200, {"saved": 0, "reopened": 1, "decisions": []}), self.change(second, None))
+        document = json.loads((self.tmp / "baseline.json").read_text(encoding="utf-8"))
+        self.assertEqual({"note": "kept", "findings": [elsewhere]}, document)
+        self.assertEqual([], list(self.tmp.glob("baseline.json.[lt]*")))  # no lock or temporary file left
+
+    def test_a_change_made_meanwhile_is_not_overwritten(self):
+        mine = self.entry()
+        self.change(None, mine)
+        ticket = {**mine, "reason": mine["reason"] + " https://tracker.example/OPS-1"}
+        changes = self.tmp / "changes.json"
+        changes.write_text(json.dumps({"changes": [{"was": mine, "now": ticket}]}), encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(0, serve.main(["decide", str(self.report), "--file", str(changes)]))
+        self.assertIn("1 decision(s) saved", out.getvalue())
+
+        status, answer = self.change(mine, self.entry(owner="team-b"))  # the page still shows the one without a ticket
+
+        self.assertEqual(409, status)
+        self.assertEqual([ticket], answer["decisions"])
+        self.assertEqual([ticket], self.saved())
+        other = next(f for f in review.build(snapshot("admin"))["findings"] if f["status"] == "FAIL" and f["arn"] != mine["resource"])
+        self.assertEqual(200, self.change(None, self.entry(other))[0])
+        self.assertIn(ticket, self.saved())
+        changes.write_text(json.dumps({"changes": [{"was": mine, "now": None}]}), encoding="utf-8")
+        with self.assertRaisesRegex(SystemExit, "nothing saved: changed since"):
+            serve.main(["decide", str(self.report), "--file", str(changes)])
+
+    def test_only_a_complete_decision_on_this_report_is_saved(self):
+        good = self.entry()
+        for was, now, headers, status in (
+                (None, good, {"Origin": "http://evil.example"}, 403), (None, good, {"X-Review-Token": "wrong"}, 403),
+                (None, {**good, "root": "111122223333:eu-west-1"}, {}, 400), (None, {**good, "resource": "arn:aws:sqs:us-west-2:1:x"}, {}, 400),
+                (None, {**good, "owner": " "}, {}, 400), (None, {**good, "reason": "can wait"}, {}, 400),
+                (None, {**good, "expires": "soon"}, {}, 400), (None, {**good, "run": "x"}, {}, 400), (None, None, {}, 400),
+                ({**good, "id": "IDLE"}, good, {}, 400), ("x", good, {}, 400)):
+            with self.subTest(now=now, headers=headers):
+                self.assertEqual(status, self.request("/decisions", {"changes": [{"was": was, "now": now}]}, **headers)[0])
+        for body in ({"changes": []}, {"changes": [{"was": None, "now": good}] * 2}, {"changes": "x"}, [1]):
+            self.assertEqual(400, self.request("/decisions", body)[0])
+        self.assertFalse((self.tmp / "baseline.json").exists())
+
+    def test_a_broken_file_or_a_failed_write_changes_nothing(self):
+        path = self.tmp / "baseline.json"
+        path.write_text('{"findings": [', encoding="utf-8")
+        self.assertIn("not JSON", self.served()["error"])
+        status, answer = self.change(None, self.entry())
+        self.assertEqual(400, status)
+        self.assertIn("not JSON", answer["error"])
+        self.assertEqual('{"findings": [', path.read_text(encoding="utf-8"))
+        path.write_text('{"findings": []}', encoding="utf-8")
+        with mock.patch.object(serve.os, "replace", side_effect=OSError("disk full")):
+            status, answer = self.change(None, self.entry())
+        self.assertEqual(500, status)
+        self.assertIn("disk full", answer["error"])
+        self.assertEqual('{"findings": []}', path.read_text(encoding="utf-8"))
+        self.assertEqual([], list(self.tmp.glob("baseline.json.[lt]*")))
+
+    def test_a_file_briefly_open_elsewhere_does_not_fail_the_save(self):
+        replace, refusals = serve.os.replace, [PermissionError("in use")] * 3
+
+        def busy(*paths):
+            if refusals:
+                raise refusals.pop()
+            replace(*paths)
+
+        with mock.patch.object(serve.os, "replace", side_effect=busy):
+            self.assertEqual(200, self.change(None, self.entry())[0])
+        self.assertEqual([self.entry()], self.saved())
+
+    def test_saves_at_once_lose_nothing(self):
+        findings = [f for f in review.build(snapshot("admin"))["findings"] if f["status"] == "FAIL"][:8]
+        threads = [threading.Thread(target=self.change, args=(None, self.entry(f))) for f in findings]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(20)
+        self.assertEqual({(f["rule"], f["arn"]) for f in findings}, {(e["id"], e["resource"]) for e in self.saved()})
+
+    def test_an_accepted_finding_can_be_reopened_after_the_next_review(self):
+        accepted = self.entry()
+        self.report.write_text(render.page(review.build(snapshot("admin"), [accepted])), encoding="utf-8")
+        self.change(None, accepted)
+        self.assertEqual(200, self.change(accepted, None)[0])
 
     def test_selected_text_arrives_with_where_it_is_and_the_note(self):
         finding = f"{self.finding['rule']} {self.finding['arn']}"
@@ -1029,6 +1135,130 @@ class ServeTest(unittest.TestCase):
         code, out = self.poll(timeout=0)
         self.assertEqual((3, []), (code, out["messages"]))
         self.assertIn("not being served", out["why"])
+
+
+class SavedDecisionsTest(unittest.TestCase):
+    """The next review finds what serve.py saved, and a team's report sees only its own decisions."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.finding = next(f for f in review.build(snapshot("admin"))["findings"] if f["status"] == "FAIL")
+
+    @staticmethod
+    def entry(finding, owner="team-a"):
+        return {"id": finding["rule"], "root": "111122223333:us-west-2", "resource": finding["arn"], "owner": owner,
+                "reason": "accept until", "expires": "2027-01-31"}
+
+    def run_review(self, *extra, html="report.html"):
+        (self.tmp / html).parent.mkdir(exist_ok=True)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(0, review.main([str(FIXTURE / "snapshots" / "admin.json"), "--html", str(self.tmp / html), *extra]))
+        return out.getvalue()
+
+    def test_the_file_beside_the_report_is_loaded_unless_told_otherwise(self):
+        self.assertNotIn("loaded from", self.run_review())
+        beside, other = self.tmp / "baseline.json", self.tmp / "other.json"
+        beside.write_text(json.dumps({"findings": [self.entry(self.finding)]}), encoding="utf-8")
+        other.write_text('{"findings": []}', encoding="utf-8")
+
+        out = self.run_review()
+        self.assertIn(f"1 decision(s) loaded from {beside.resolve()}", out)
+        self.assertIn("1 accepted", out)
+        self.assertTrue(out.strip().endswith('report.html"'))  # the default needs no flag
+        out = self.run_review("--no-baseline")
+        self.assertIn("0 accepted", out)
+        self.assertTrue(out.strip().endswith("--no-baseline"))
+        out = self.run_review("--baseline", str(other))
+        self.assertIn("0 accepted", out)
+        self.assertTrue(out.strip().endswith(f'--baseline "{other.resolve()}"'))
+        out = self.run_review("--baseline", str(beside), html="elsewhere/report.html")
+        self.assertIn("1 accepted", out)
+        self.assertTrue(out.strip().endswith(f'--baseline "{beside.resolve()}"'))
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            self.run_review("--baseline", str(other), "--no-baseline")
+
+    def test_a_broken_file_found_beside_the_report_stops_the_review(self):
+        for content, why in (("{", "not JSON"), ("[]", "findings"), ('{"findings": [{"id": "IDLE"}]}', "lacks")):
+            (self.tmp / "baseline.json").write_text(content, encoding="utf-8")
+            with self.subTest(content=content), self.assertRaises(SystemExit), \
+                    contextlib.redirect_stderr(io.StringIO()) as stderr:
+                self.run_review()
+            self.assertIn(why, stderr.getvalue())
+            self.assertIn("baseline.json", stderr.getvalue())
+
+    def test_two_teams_in_one_region_never_see_or_lose_each_others_decisions(self):
+        snap = snapshot("admin")
+        scoped = lambda entries, name: review.build(snap, entries, scope=f"workload:{name}")
+        names = [g["name"] for g in review.build(snap)["workloads"] if g["name"] != render.ALONE]
+        mine, yours = ("", None), ("", None)
+        for name in names:
+            found = next((f for f in scoped([], name)["findings"] if f["status"] == "FAIL" and f["rule"] != "TAG_MISSING"), None)
+            if found and not mine[1]:
+                mine = (name, found)
+            elif found and (found["rule"], found["arn"]) not in {(f["rule"], f["arn"]) for f in scoped([], mine[0])["findings"]}:
+                yours = (name, found)
+                break
+        self.assertTrue(yours[1])
+        entries = [self.entry(mine[1], "owner-mine"), self.entry(yours[1], "owner-yours")]
+        page = render.page(scoped(entries, mine[0]))
+        self.assertIn("owner-mine", page)
+        self.assertNotIn("owner-yours", page)
+
+        report, file = self.tmp / "mine.html", self.tmp / "baseline.json"
+        report.write_text(page, encoding="utf-8")
+        file.write_text(json.dumps({"findings": entries}), encoding="utf-8")
+        decisions = serve.Decisions(report)
+        self.assertEqual([entries[0]], decisions.entries())
+        with self.assertRaisesRegex(ValueError, "no such finding"):
+            decisions.save([{"was": entries[1], "now": None}])
+        self.assertEqual((0, 1, []), decisions.save([{"was": entries[0], "now": None}]))
+        self.assertEqual([entries[1]], json.loads(file.read_text(encoding="utf-8"))["findings"])
+
+    def test_a_report_served_without_decisions_saves_none(self):
+        report = self.tmp / "report.html"
+        self.run_review("--no-baseline")
+        serve.files(report)[2].write_text(json.dumps({"url": "", "beat": time.time(), "baseline": None}), encoding="utf-8")
+        with self.assertRaisesRegex(SystemExit, "--no-baseline"):
+            serve.decide(report, self.tmp / "x.json")
+        other = self.tmp / "other.json"
+        serve.files(report)[2].write_text(json.dumps({"url": "", "beat": time.time(), "baseline": str(other)}), encoding="utf-8")
+        changes = self.tmp / "changes.json"
+        changes.write_text(json.dumps({"changes": [{"was": None, "now": self.entry(self.finding)}]}), encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            serve.decide(report, changes)  # no flag: it goes where the page saves
+        self.assertTrue(other.is_file())
+        self.assertFalse((self.tmp / "baseline.json").exists())
+
+    def test_a_conclusion_about_accepted_findings_says_so(self):
+        plain = review.build(snapshot("admin"))
+        cite = f"{self.finding['rule']} {self.finding['arn']}"
+        brief = {"decisions": [{"title": "t", "observed": "o", "matters": "m", "unknown": "u", "check": "aws sqs list-queues",
+                                "cites": [cite], "author": "test"}]}
+        self.assertNotIn("Risk accepted until", render.page(review.build(snapshot("admin"), brief=brief)))
+        self.assertIn("Risk accepted until 31 Jan 2027", render.page(review.build(snapshot("admin"), [self.entry(self.finding)], brief=brief)))
+        self.assertEqual(len(plain["findings"]), len(serve.findings_in(render.page(review.build(snapshot("admin"), [self.entry(self.finding)])))))
+
+    @unittest.skipUnless(shutil.which("node"), "needs node to run the page's table")
+    def test_the_table_order_links_and_changes(self):
+        code = "function describe(" + render.JS.split("function describe(", 1)[1].split("function drafts(", 1)[0]
+        cases = """
+const e = (id, reason, expires) => ({id, root: 'r', resource: 'a', owner: 'o', reason, expires});
+const rows = ordered([e('A', 'accept until: x', '2027-01-01'), e('B', 'delete by', '2027-03-01'), e('C', 'legacy', '2026-01-01'),
+                      e('D', 'fix by: y', '2027-02-01'), e('E', '(see wiki)', '2026-12-31')], '2026-12-05');
+const a = e('A', 'fix by', '2027-01-01');
+console.log(JSON.stringify([rows.map(r => [r.entry.id, r.state, r.type, r.note]),
+  pieces('see https://t.example/OPS-1, then javascript:alert(1) <b>'),
+  [...changedKeys(new Map([['k', a], ['n', a]]), new Map([['k', {...a}], ['g', a]]))]]));
+"""
+        out = subprocess.run(["node", "-e", code + cases], capture_output=True, text=True)
+        self.assertEqual(0, out.returncode, out.stderr)
+        rows, parts, changed = json.loads(out.stdout)
+        self.assertEqual([["C", "Expired", "accept until", "legacy"], ["D", "Planned", "fix by", "y"], ["B", "Planned", "delete by", ""],
+                          ["E", "Accepted", "accept until", "(see wiki)"], ["A", "Accepted", "accept until", "x"]], rows)
+        self.assertEqual(["https://t.example/OPS-1"], [p["text"] for p in parts if p["link"]])
+        self.assertEqual("see https://t.example/OPS-1, then javascript:alert(1) <b>", "".join(p["text"] for p in parts))
+        self.assertEqual(["n", "g"], changed)
 
 
 class StandaloneSkillTest(unittest.TestCase):
@@ -1339,7 +1569,7 @@ class DeterminismTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             html, out = Path(tmp) / "r.html", Path(tmp) / "f.json"
             self.assertEqual(review.main([str(FIXTURE / "snapshots" / "admin.json"), "--html", str(html), "--json", str(out)]), 0)
-            self.assertIn("Copy baseline", html.read_text(encoding="utf-8"))
+            self.assertIn("Download decisions", html.read_text(encoding="utf-8"))
             self.assertEqual(len(json.loads(out.read_text(encoding="utf-8"))["findings"]), 44)
 
 
@@ -1635,7 +1865,7 @@ class RenderTest(unittest.TestCase):
         for panel in ("blind", "security"):
             self.assertIn('<a href="#start">Back to Start here</a>', page.split(f'id="{panel}"', 1)[1].split("</section>", 1)[0])
         # copy feedback has its own class: the baseline handler writes to it, and must not overwrite the headline
-        self.assertEqual(2, page.count('<span class="copy-status small"></span>'))
+        self.assertEqual(2, page.count('<span class="copy-status small" aria-live="polite"></span>'))
         self.assertNotIn('class="status small"', page)
         self.assertEqual(len(report["findings"]), page.count('<details class="row fold"'))
 

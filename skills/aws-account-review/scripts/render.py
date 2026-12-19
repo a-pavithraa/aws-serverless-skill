@@ -171,6 +171,7 @@ dl.kv .cmdline{margin:0;background:var(--wash);border:1px solid var(--line);bord
 .owner-q{border:1px dashed #c9b8e6;border-radius:6px;padding:10px 14px;margin:4px 0 0;background:var(--sheet)}
 @media(max-width:700px){dl.kv{grid-template-columns:1fr;gap:2px}dl.kv dd{margin-bottom:6px}}
 .brief h3{margin:14px 0 4px}.brief p{margin:4px 0;max-width:62em}
+.pending{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;background:#fff6e6;border:1px solid #f0d19a;padding:6px 12px;margin:10px 0 0;font-size:14px;max-width:62em}.pending[hidden]{display:none}
 .scope{background:#eef6f8;border:1px solid #b9d7de;padding:8px 12px;margin:10px 0 0;font-size:14px;max-width:62em}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--none);flex:none;margin-top:6px}
 .dot.t1{background:var(--t1)}.dot.t2{background:var(--t2)}.dot.t3{background:var(--t3)}
@@ -321,7 +322,8 @@ function paginate(list){
 document.querySelectorAll('[data-page]').forEach(paginate);
 
 function reveal(id){
-  const el = document.getElementById(id); if (!el) return;
+  const el = document.getElementById(id);
+  if (!el) { if (id.startsWith('f-')) reveal('decisions'); return; }  // an accepted finding has no row
   const panel = el.closest('.panel'); if (panel) activate(panel.id);
   if (el.dataset.out) clearFilters();
   for (let node = el; node && node !== panel; node = node.parentElement) {
@@ -430,7 +432,7 @@ function touched(row){ if (row.querySelector('select').value) mark(row, 'Draft, 
   else { const loaded = row.querySelector('.state').dataset; mark(row, loaded.text, loaded.kind); } }
 document.querySelectorAll('#rows .decide').forEach(box => ['input', 'change'].forEach(type => box.addEventListener(type, () =>
   touched(box.closest('details.row')))));
-// The page keeps nothing: leaving it with drafts not copied loses them, a bulk decision on hundreds of rows included.
+// Drafts live only in the page: leaving it loses them, a bulk decision on hundreds of rows included.
 window.addEventListener('beforeunload', e => { if (rows.querySelector('.state.draft')) e.preventDefault(); });
 const bulkOwner = document.getElementById('bulk-owner'), bulkStatus = document.getElementById('bulk-status');
 function fillOwner(row, owner){
@@ -450,53 +452,175 @@ document.getElementById('bulk-accept').addEventListener('click', () => {
   let accepted = 0, kept = 0, ownerless = 0;
   decidable().forEach(row => {
     const select = row.querySelector('select');
-    if (select.value || row.dataset.decision === 'planned') { kept++; return; }
+    if (select.value || ['planned', 'accepted'].includes(row.dataset.decision)) { kept++; return; }
     fillOwner(row, bulkOwner.value.trim());
     if (!row.querySelector('input.owner').value.trim()) { ownerless++; return; }
     select.value = 'accept until'; row.querySelector('input.until').value = until;
     if (note && !row.querySelector('input.note').value.trim()) row.querySelector('input.note').value = note;
     touched(row); accepted++;
   });
-  bulkStatus.textContent = (accepted ? 'Accepted until ' + until + ' on ' + accepted + '. Copy the baseline to keep them' : 'None accepted')
+  bulkStatus.textContent = (accepted ? 'Accepted until ' + until + ' on ' + accepted + ', not saved yet' : 'None accepted')
     + (kept ? '; ' + kept + ' kept their own decision' : '') + (ownerless ? '; ' + ownerless + ' have no owner: write one above' : '');
 });
-function decisions(done){
-  const entries = [], missing = [];
+// Served by serve.py, the page saves decisions and has an Agent panel. Opened as a file, it can only hand them over.
+const agent = window.REVIEW_AGENT, store = agent && agent.decisions;
+const loaded = JSON.parse(document.getElementById('loaded-decisions').textContent);
+const scoped = document.body.dataset.scoped === '1', today = document.body.dataset.today;
+const keyOf = e => [e.id, e.root, e.resource].join(' ');
+const byKey = entries => new Map(entries.map(e => [keyOf(e), e]));
+const titles = new Map(JSON.parse(document.getElementById('finding-index').textContent)
+  .map(([rule, arn, title]) => [[rule, root, arn].join(' '), title]));
+const rendered = byKey(loaded.filter(e => titles.has(keyOf(e))));  // what this report's counts already reflect
+let saved = store && !store.error ? byKey(store.entries) : rendered;  // what the file holds, as last seen
+const day = iso => new Date(iso + 'T00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'});
+
+function describe(entry, today){
+  const [, type, note] = /^\\s*(?:(fix by|accept until|delete by)\\b)?[\\s:]*([\\s\\S]*)$/.exec(entry.reason);
+  const kind = type || 'accept until';
+  return {entry, type: kind, note: note.trim(), state: entry.expires < today ? 'Expired' : kind === 'accept until' ? 'Accepted' : 'Planned'};
+}
+function ordered(entries, today){
+  const rank = {Expired: 0, Planned: 1, Accepted: 2};
+  return entries.map(e => describe(e, today)).sort((a, b) => rank[a.state] - rank[b.state]
+    || a.entry.expires.localeCompare(b.entry.expires) || (a.entry.id + a.entry.resource).localeCompare(b.entry.id + b.entry.resource));
+}
+// A note in pieces: the http and https URLs in it, and the text between them
+function pieces(note){
+  return note.split(/(https?:\\/\\/[^\\s<>"']*[^\\s<>"'.,;:)])/).filter(Boolean)
+    .map(part => ({text: part, link: /^https?:\\/\\/./.test(part)}));
+}
+function changedKeys(saved, rendered){
+  const same = (a, b) => a && b ? ['owner', 'reason', 'expires'].every(k => a[k] === b[k]) : a === b;
+  return new Set([...saved.keys(), ...rendered.keys()].filter(k => !same(saved.get(k), rendered.get(k))));
+}
+
+function drafts(){
+  const found = [], missing = [];
   [...rows.children].forEach(row => {
     const select = row.querySelector('select');
     if (!select || !select.value) return;  // rows you can't check have no decision
     const owner = row.querySelector('input.owner').value.trim();
     const until = row.querySelector('input.until').value;
     const note = row.querySelector('input.note').value.trim();
-    if (!owner || !until) { missing.push(row.dataset.resource); mark(row, 'Needs an owner and a date', 'draft'); return; }
-    entries.push({id: row.dataset.id, root: root, resource: row.dataset.resource, owner: owner,
-                  reason: select.value + (note ? ': ' + note : ''), expires: until});
-    mark(row, done, 'copied');
+    if (!owner || !until) { missing.push(row); mark(row, 'Needs an owner and a date', 'draft'); return; }
+    found.push({row, entry: {id: row.dataset.id, root: root, resource: row.dataset.resource, owner: owner,
+                             reason: select.value + (note ? ': ' + note : ''), expires: until}});
   });
-  entries.sort((a, b) => (a.id + a.resource).localeCompare(b.id + b.resource));
-  return [entries, missing.length ? '. ' + missing.length + ' skipped because owner or date is empty' : ''];
+  return [found, missing.length ? '. ' + missing.length + ' skipped because owner or date is empty' : ''];
 }
 function status(text){ document.querySelectorAll('.copy-status').forEach(s => s.textContent = text); }
-// The copy is the whole baseline: decisions it was loaded with, then the drafts, which replace a loaded decision on
-// the same finding. A scoped page holds only its own, so it copies the drafts for merging instead.
+// The file handed over is the whole baseline: decisions it was loaded with, then the drafts, which replace a loaded
+// decision on the same finding. A scoped page holds only its own, so it hands over the drafts for merging instead.
 function merged(loaded, drafts, scoped){
   const key = e => [e.id, e.root, e.resource].join(' ');
   const drafted = new Set(drafts.map(key));
   const kept = scoped ? [] : loaded.filter(e => !drafted.has(key(e)));
   return [kept.concat(drafts).sort((a, b) => (a.id + a.resource).localeCompare(b.id + b.resource)), kept.length];
 }
-const loaded = JSON.parse(document.getElementById('loaded-decisions').textContent);
-const scoped = document.body.dataset.scoped === '1';
-document.querySelectorAll('.copy-baseline').forEach(button => button.addEventListener('click', () => {
-  const [drafts, skipped] = decisions('Copied: save as baseline.json');
-  const [entries, kept] = merged(loaded, drafts, scoped);
-  status(scoped ? drafts.length + ' new decision(s) copied. This page is scoped: add them to the findings in baseline.json, keeping the rest' + skipped
-                : entries.length + ' decision(s) copied (' + kept + ' from the baseline, ' + drafts.length + ' new); save them as baseline.json' + skipped);
-  copyText(JSON.stringify({findings: entries}, null, 2) + '\\n', button);
+function handOver(done, verb){
+  const [found, skipped] = drafts();
+  const [entries, kept] = merged(loaded, found.map(d => d.entry), scoped);
+  found.forEach(d => mark(d.row, done, 'copied'));
+  status(scoped ? found.length + ' new decision(s) ' + verb + '. This page is scoped: add them to the findings in baseline.json, keeping the rest' + skipped
+                : entries.length + ' decision(s) ' + verb + ' (' + kept + ' loaded, ' + found.length + ' new)' + skipped);
+  return JSON.stringify({findings: entries}, null, 2) + '\\n';
+}
+document.querySelectorAll('.copy-baseline').forEach(button => button.addEventListener('click', () =>
+  copyText(handOver('Copied: save as baseline.json', 'copied'), button)));
+document.querySelectorAll('.download-decisions').forEach(button => button.addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([handOver('Downloaded as baseline.json', 'downloaded')], {type: 'application/json'}));
+  link.download = 'baseline.json'; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }));
-// Served by serve.py: an Agent panel. Findings and decisions are added to a message; the owner sends it; the agent
-// reads it when it next checks and answers into the panel. Without serve.py none of this shows.
-const agent = window.REVIEW_AGENT;
+
+// Rows whose decision changed since the render say so; the counts around them change only with the next render.
+function showSaved(){
+  const changed = changedKeys(saved, rendered);
+  [...rows.children].forEach(row => {
+    const state = row.querySelector('.state'), key = [row.dataset.id, root, row.dataset.resource].join(' ');
+    if (!state) return;
+    row.first = row.first || {text: state.dataset.text, kind: state.dataset.kind, decision: row.dataset.decision};
+    const entry = saved.get(key), seen = entry && describe(entry, today);
+    const now = !changed.has(key) ? row.first : entry
+      ? {text: 'Saved: ' + seen.type + ' ' + day(entry.expires), kind: 'copied', decision: seen.state.toLowerCase()}
+      : {text: 'Decision removed', kind: 'copied', decision: 'none'};
+    state.dataset.text = now.text; state.dataset.kind = now.kind; row.dataset.decision = now.decision;
+    if (!row.querySelector('select').value && state.textContent !== now.text) touched(row);
+  });
+  const notice = document.getElementById('pending');
+  notice.hidden = !store || !changed.size;
+  notice.querySelector('span').textContent = changed.size + (changed.size === 1 ? ' saved change to decisions is' : ' saved changes to decisions are')
+    + " not in this report's counts yet.";
+  drawDecisions(changed);
+}
+function cell(...content){ const td = document.createElement('td'); td.append(...content); return td; }
+function anchorTo(href, text){
+  const a = document.createElement('a'); a.href = href; a.textContent = text;
+  if (!href.startsWith('#')) { a.target = '_blank'; a.rel = 'noreferrer'; }
+  return a;
+}
+function drawDecisions(changed){
+  const rowOf = new Map([...rows.children].map(r => [[r.dataset.id, root, r.dataset.resource].join(' '), r.id]));
+  const gone = [...rendered.values()].filter(e => !saved.has(keyOf(e)));
+  const body = document.getElementById('decision-rows');
+  const draw = (seen, removed) => {
+    const key = keyOf(seen.entry), name = seen.entry.resource.split(/[:/]/).pop(), tr = document.createElement('tr');
+    const pick = document.createElement('input'), undo = !removed && seen.state === 'Accepted' && store && !store.error;
+    pick.type = 'checkbox'; pick.className = 'reopen-pick'; pick.value = key; pick.setAttribute('aria-label', 'Select ' + name);
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'btn'; button.textContent = 'Reopen'; button.addEventListener('click', () => reopen([key]));
+    const where = document.createElement('div'); where.className = 'small';
+    where.append(rowOf.has(key) ? anchorTo('#' + rowOf.get(key), name) : name);
+    tr.append(cell(...(undo ? [pick] : [])), cell(titles.get(key), where), cell(seen.type + ' ' + day(seen.entry.expires)),
+      cell(removed ? 'Reopened: back in the list after a refresh' : seen.state + (changed.has(key) ? ', not in the counts yet' : '')),
+      cell(seen.entry.owner), cell(...pieces(seen.note).map(p => p.link ? anchorTo(p.text, p.text) : p.text)), cell(...(undo ? [button] : [])));
+    return tr;
+  };
+  body.replaceChildren(...ordered([...saved.values()], today).map(seen => draw(seen, false)),
+                       ...ordered(gone, today).map(seen => draw(seen, true)));
+  document.getElementById('decision-table').hidden = !body.children.length;
+  document.getElementById('no-decisions').hidden = !!body.children.length;
+  document.getElementById('reopen-selected').hidden = body.querySelectorAll('.reopen-pick').length < 2;
+}
+function reopen(keys){
+  save(keys.map(key => ({was: saved.get(key), now: null})), keys.length + (keys.length === 1 ? ' finding' : ' findings') + ' reopened', () => {});
+}
+document.getElementById('reopen-selected').addEventListener('click', () => {
+  const keys = [...document.querySelectorAll('.reopen-pick:checked')].map(box => box.value);
+  if (keys.length) reopen(keys); else status('Select the accepted findings to reopen');
+});
+function save(changes, text, done){
+  const buttons = document.querySelectorAll('.save-decisions, #decisions .btn');
+  buttons.forEach(b => b.disabled = true); status('Saving…');
+  fetch('decisions', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Review-Token': agent.token},
+                      body: JSON.stringify({changes})})
+    .then(r => r.json().then(answer => {
+      if (answer.decisions) saved = byKey(answer.decisions);  // after a conflict too, so the owner sees what changed
+      if (!r.ok) throw new Error(answer.error + (r.status === 409 ? '. Decisions now shows the current ones; save again to replace them' : ''));
+      done(); status(text);
+    }))
+    .catch(e => status('Not saved: ' + (e instanceof TypeError ? 'the server stopped; ask the agent to run serve.py start' : e.message)))
+    .finally(() => { buttons.forEach(b => b.disabled = false); showSaved(); });
+}
+document.querySelectorAll('.save-decisions').forEach(button => button.addEventListener('click', () => {
+  const [found, skipped] = drafts();
+  if (!found.length) { status('No decision with an owner and a date to save' + skipped); return; }
+  save(found.map(d => ({was: saved.get(keyOf(d.entry)) || null, now: d.entry})),
+       'Saved ' + found.length + (found.length === 1 ? ' decision' : ' decisions') + ' to ' + store.file + skipped,
+       () => found.forEach(d => { d.row.querySelector('select').value = ''; d.row.querySelector('.state').textContent = ''; }));
+}));
+if (store) {
+  document.querySelectorAll('.when-served').forEach(e => e.hidden = false);
+  document.querySelectorAll('.when-file').forEach(e => e.hidden = true);
+  document.getElementById('store-path').textContent = store.path;
+  if (store.error) {
+    document.querySelectorAll('.save-decisions').forEach(b => b.disabled = true);
+    status('Nothing can be saved: ' + store.error);
+  }
+}
+showSaved();
+// The Agent panel: findings are added to a message; the owner sends it; the agent reads it when it next checks and
+// answers into the panel.
 if (agent) {
   const $ = id => document.getElementById(id);
   const panel = $('agent-panel'), toggle = $('agent-toggle'), log = panel.querySelector('.ap-log');
@@ -626,12 +750,10 @@ if (agent) {
          item: {kind: 'finding', finding, intent, note: words}});
     close();
   });
-  document.querySelectorAll('.send-baseline').forEach(button => button.addEventListener('click', () => {
-    const [entries, skipped] = decisions('Added to the agent message');
-    if (!entries.length) { status('No decision with an owner and a date to add' + skipped); return; }
-    add({key: 'decisions', label: entries.length + ' decision(s) for the baseline', item: {kind: 'decisions', findings: entries}});
-    status(entries.length + ' decision(s) added to the agent message' + skipped);
-  }));
+  $('ask-refresh').addEventListener('click', () => {
+    open(true);
+    post({text: 'Refresh this report: render it again with the same options, so its counts include the saved decisions.', items: []}, () => {});
+  });
   panel.querySelectorAll('.starters button').forEach(b => b.addEventListener('click', () => { text.value = b.textContent; draw(); text.focus(); }));
   text.addEventListener('input', draw);
   text.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendButton.click(); });
@@ -702,8 +824,8 @@ if (agent) {
     if (entry.text) div.append(...(entry.from === 'agent' ? rich(entry.text) : [entry.text]));
     if (entry.items.length) {
       const list = el('ul');
-      entry.items.forEach(item => list.append(el('li', '', item.kind === 'decisions'
-        ? item.findings.length + ' decision(s) to write into baseline.json'
+      entry.items.forEach(item => list.append(el('li', '', item.kind === 'decisions'  // conversations from older releases
+        ? item.findings.length + ' decision(s)'
         : item.kind === 'annotation'
         ? 'On “' + (item.quote.length > 120 ? item.quote.slice(0, 120) + '…' : item.quote) + '” in ' + item.where + ': ' + item.note
         : intents[item.intent] + ': ' + item.title + ', ' + short(item.finding)
@@ -1257,6 +1379,7 @@ def brief_panel(report, rules, open_):
         return ""
     author = (brief["decisions"][0]["author"] if brief["decisions"] else (brief["question"] or {}).get("author", ""))
     tiers = {f["rule"] + " " + f["arn"]: f["tier"] for f in report["findings"]}
+    accepted = {f["rule"] + " " + f["arn"]: f["decision"]["until"] for f in report["findings"] if f.get("baselined")}
     rank = {t: i for i, t in enumerate(ORDER)}
     items = ""
     for d in brief["decisions"]:
@@ -1269,9 +1392,11 @@ def brief_panel(report, rules, open_):
         rows += [("Done when", esc(d["verify"]))] if d.get("verify") else []
         fields = "".join(f"<dt>{label}</dt><dd>{value}</dd>" for label, value in rows)
         worst = min((tiers[c] for c in d["cites"] if c in tiers), key=rank.get, default=None)
+        risk = (f'Risk accepted until {short(min(accepted[c] for c in d["cites"]), report["collected_at"][:10])} · '
+                if set(d["cites"]) <= set(accepted) else "")
         items += (f'<details class="concl fold" data-finding="{esc(d["cites"][0])}">'
                   f'<summary>{dot(worst)}<h3>{esc(d["title"])}</h3><span class="preview">{esc(d["observed"])}</span>'
-                  f'<span class="small">{plural(len(d["cites"]), "finding")}</span></summary><dl class="kv">{fields}</dl>'
+                  f'<span class="small">{risk}{plural(len(d["cites"]), "finding")}</span></summary><dl class="kv">{fields}</dl>'
                   f'<div class="evidence"><span class="small">Evidence:</span>{chips}<a class="small" href="#f-'
                   f'{esc(anchor(d["cites"][0].replace(" ", "", 1)))}">Decide what to do</a>'
                   f'{ask_why(d["title"] + ". " + d["observed"], d["cites"][0])}</div></details>')
@@ -1785,7 +1910,7 @@ AGENT_PANEL = """<aside id="agent-panel" aria-label="Conversation with the agent
 <div class="ap-head"><span class="ap-live"></span><h2>Agent</h2><span class="small ap-state">connecting…</span>
 <button class="btn" type="button" id="ap-hide">Hide</button></div>
 <div class="ap-log" aria-live="polite"><p class="ap-empty">Use Explain, Suggest a fix or Ask on a finding, select any text and Annotate it,
-or Add decisions to message, then send. The agent answers here. It can read the account; changes stay yours to run.</p></div>
+then send. You can also tell it what you decide: it repeats the findings, owner and date before it saves. The agent answers here. It can read the account; changes stay yours to run.</p></div>
 <div class="ap-compose"><div class="starters" aria-label="Suggested questions"><button class="btn" type="button">What should I fix first, and why?</button>
 <button class="btn" type="button">Which of these failures would a customer notice?</button>
 <button class="btn" type="button">What can't this review see that I should worry about?</button></div>
@@ -1839,13 +1964,18 @@ def finding_row(f, today, report=None):
 <p>{pills} <span class="small">{esc(owner_note(f))}</span></p>{command("Check", f["repro"], True)}{change}{ask}{agent_box(f)}</div>{decide}</div></details>"""
 
 
+SAVE_BUTTONS = ('<button class="btn primary save-decisions when-served" type="button" hidden>Save decisions</button>'
+                '<button class="btn primary download-decisions when-file" type="button">Download decisions</button> '
+                '<span class="copy-status small" aria-live="polite"></span>')
+
+
 def findings_panel(open_, today, report, harm="", tasks=0):
     types = sorted({f["type"] for f in open_})
     tier_options = "".join(f'<option value="{t}">{esc(TIERS[t][0])}</option>' for t in ORDER)
     type_options = "".join(f'<option value="{esc(t)}">{esc(TYPE_NAMES.get(t, t))}</option>' for t in types)
     rank = {t: i for i, t in enumerate(ORDER)}
     rows = "".join(finding_row(f, today, report) for f in sorted(open_, key=lambda f: rank[f["tier"]]))
-    index = json.dumps([[f["rule"], f["arn"], f["title"]] for f in open_]).replace("</", "<\\/")
+    index = json.dumps([[f["rule"], f["arn"], f["title"]] for f in report["findings"]]).replace("</", "<\\/")
 
     def options(counts):  # most findings first: the big groups are the ones worth deciding together
         return "".join(f'<option value="{esc(value)}">{esc(label)} ({n})</option>'
@@ -1864,8 +1994,7 @@ def findings_panel(open_, today, report, harm="", tasks=0):
     return f"""<section class="panel" id="findings" role="tabpanel" aria-labelledby="tab-findings">
 <h2>All findings</h2><p class="lead">Every open finding, worst first. Open one for the read-only command that shows it,
 the change that fixes it, and the decision: an owner, fix by, accept until or delete by, and a date. A decision stays a
-draft in this page until you copy the baseline and save it as baseline.json next to the snapshot. Filter the list to
-decide in bulk.</p>
+draft in this page until you save it. Filter the list to decide in bulk.</p>
 {harm}{views(tasks, len(open_), 'findings')}{decided}<div class="tools"><input id="q" type="search" placeholder="Search names, owners, details" aria-label="Search findings">
 <select id="tier" aria-label="Filter by harm"><option value="">Any harm</option>{tier_options}</select>
 <select id="type" aria-label="Filter by type"><option value="">Any type</option>{type_options}</select>
@@ -1873,7 +2002,7 @@ decide in bulk.</p>
 <select id="owner" aria-label="Filter by owner"><option value="">Any owner</option>{options(owners)}</select>
 <select id="decision" aria-label="Filter by decision"><option value="">Any decision</option>{decision_options}</select>
 <span id="shown" class="small"></span> <button type="button" class="btn" id="show-all" hidden>Show all</button>
-<button class="btn primary copy-baseline" type="button">Copy baseline</button> <button class="btn agent send-baseline" type="button" hidden>Add decisions to message</button><span class="copy-status small"></span></div>
+{SAVE_BUTTONS}</div>
 <div class="bulk" id="bulk" hidden><b>For the <span id="bulk-n"></span> shown</b>
 <input id="bulk-owner" placeholder="owner" aria-label="Owner for the findings shown">
 <button class="btn" type="button" id="bulk-set-owner">Set owner where empty</button>
@@ -1881,7 +2010,8 @@ decide in bulk.</p>
 <input id="bulk-note" placeholder="why, ticket" aria-label="Why the risk is accepted">
 <button class="btn" type="button" id="bulk-accept">Accept risk</button> <span class="small" id="bulk-status" aria-live="polite"></span>
 <p class="small">Fills drafts in every row the filters show, on all pages. A row that already has a decision keeps it,
-and a row with no owner is skipped. Nothing is saved until you copy the baseline.</p></div>
+and a row with no owner is skipped. Nothing is saved until you press
+<span class="when-served" hidden>Save decisions</span><span class="when-file">Download decisions</span>.</p></div>
 <div class="rows"><div class="rowhead" aria-hidden="true"><span></span><span></span><span>Finding</span><span>Resource</span>
 <span>Last failure or cost</span><span>Likely owner</span><span>Decision</span></div>
 <div id="rows"{paged(PAGE['findings'], len(open_))}>{rows}</div></div>
@@ -1927,19 +2057,8 @@ Old <code>cf-templates-*</code> or <code>elasticbeanstalk-*</code> buckets may b
 <details><summary>Show them</summary><ul>{managed}</ul></details></section>"""
 
 
-def decisions_panel(findings, report):
-    today = report["collected_at"][:10]
-
-    def listed(title, chosen, linked):
-        items = "".join(
-            f"<li><code>{esc(f['rule'])}</code> "
-            + (f'<a href="#f-{esc(anchor(f["rule"] + f["arn"]))}">{esc(f["name"])}</a>' if linked else esc(f["name"]))
-            + f": {esc(decision_text(f, today))}</li>" for f in sorted(chosen, key=lambda f: f["decision"]["until"]))
-        return f"<h3>{title} ({len(chosen)})</h3><ul>{items or '<li class=none>None.</li>'}</ul>"
-
-    loaded_html = (listed("Expired", [f for f in findings if f.get("expired")], True)
-                   + listed("Planned, still in All findings", [f for f in findings if planned(f)], True)
-                   + listed("Accepted risks, left out of All findings", [f for f in findings if f.get("baselined")], False))
+def decisions_panel(report):
+    """The table is drawn in the page, from the saved decisions when served and else from the ones loaded here."""
     retired = "".join(f"<li><code>{esc(r)}</code></li>" for r in report["retired"]) or '<li class="none">None.</li>'
     unverified = report.get("unverified_decisions", [])
     unverified_html = "".join(f"<li><code>{esc(r)}</code></li>" for r in unverified) or '<li class="none">None.</li>'
@@ -1947,20 +2066,25 @@ def decisions_panel(findings, report):
     return f"""<section class="panel" id="decisions" role="tabpanel" aria-labelledby="tab-decisions">
 <h2>Decisions</h2><p class="lead">Accept until keeps a finding out of the next report's list until its date. Fix by and
 delete by keep it there, marked Planned, because the problem still exists. When a date passes, the finding is marked
-Expired with the owner's name, so nothing is accepted forever by accident.</p>
-<ol><li>In <a href="#findings">All findings</a>, open a finding and pick fix by, accept until or delete by, an owner and a
-date. It shows <b>Draft, not saved</b>: the page keeps nothing once closed.</li>
-<li>Copy the baseline. Each copied finding shows <b>Copied: save as baseline.json</b>. The copy holds the decisions
-this report was loaded with and your new ones, so save it over the old baseline.json next to the snapshot. A report
-scoped to a tag, workload or stack copies only the new ones: add them to the file's findings.</li>
-<li>Run the review again with <code>--baseline baseline.json</code>. The decisions are listed below.</li></ol>
-<p><button class="btn primary copy-baseline" type="button">Copy baseline</button> <button class="btn agent send-baseline" type="button" hidden>Add decisions to message</button> <span class="copy-status small"></span></p>
-{loaded_html}
+Expired with the owner's name, so nothing is accepted forever by accident. Decide in <a href="#findings">All findings</a>.</p>
+<p>{SAVE_BUTTONS}</p><p class="small when-file">Save the download as <code>baseline.json</code> beside this report (a browser may
+name it <code>baseline (1).json</code>): the next review finds it there. Saving in place and reopening an accepted finding need
+the served report: ask the agent to serve it.</p>
+<table id="decision-table"><thead><tr><th><span class="small">Select</span></th><th>Finding</th><th>Decision</th><th>State</th><th>Owner</th><th>Why, ticket</th><th></th></tr></thead>
+<tbody id="decision-rows"></tbody></table><p class="none" id="no-decisions">No decisions on the findings in this report.</p>
+<p><button class="btn" type="button" id="reopen-selected" hidden>Reopen selected</button></p>
 <h3>Decisions that matched nothing ({len(report['retired'])})</h3><p class="small">This caller could read the
 resource's service, and the finding is gone: the resource is fixed or deleted. Remove these from baseline.json.</p>
 <ul>{retired}</ul>
 <h3>Decisions this review could not check ({len(unverified)})</h3><p class="small">This caller could not read the
 resource's service (Can't see), so the finding may still be there. Keep these.</p><ul>{unverified_html}</ul>
+<details><summary>Storage and export</summary><p class="when-served" hidden>Decisions are saved to <code id="store-path"></code>. The version
+before the last save is beside it, ending in <code>.bak</code>. It holds names and ARNs: keep both out of repositories.</p>
+<p>The next review loads <code>baseline.json</code> from the folder it writes its report to; <code>--baseline PATH</code> names another
+file and <code>--no-baseline</code> loads none.</p>
+<p>To move decisions by hand, copy them as JSON and save them as <code>baseline.json</code>. The copy holds the decisions this report
+was loaded with and the drafts in the page. A report scoped to a tag, workload or stack copies only the drafts: add
+them to the file's findings.</p><p><button class="btn copy-baseline" type="button">Copy as JSON</button></p></details>
 <script type="application/json" id="loaded-decisions">{loaded}</script></section>"""
 
 
@@ -2009,13 +2133,14 @@ def page(report):
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Account review {esc(report['account'])} {esc(report['region'])}{esc(" " + report["scope"]["value"] if report.get("scope") else "")}</title><style>{CSS}</style></head>
-<body data-root="{esc(report['root'])}" data-scoped="{'1' if report.get('scope') else '0'}">
+<body data-root="{esc(report['root'])}" data-today="{esc(today)}" data-scoped="{'1' if report.get('scope') else '0'}">
 <header><div class="wrap">
 <h1>AWS account review</h1>
 <p class="where">Account {esc(report['account'])} · {esc(report['region'])} · read {esc(today)} as {esc(caller_kind(report['caller']))} ·
 {plural(sum(report['resources'].values()), 'resource')} · failures checked over {report['window_days']} days.
 Contains account details: keep this file private.</p>{scope_line(report)}
-{status_line(open_, report)}</div></header>
+{status_line(open_, report)}<p class="pending" id="pending" hidden><span></span>
+<button class="btn" type="button" id="ask-refresh">Ask the agent to refresh</button></p></div></header>
 <div class="tabbar"><div class="wrap"><nav class="tabs" role="tablist" aria-label="Report sections">{nav}</nav></div></div>
 <main class="wrap"><textarea id="out" aria-label="Copied text"></textarea>
 {overview(open_, report, todo, report['workloads'])}
@@ -2026,7 +2151,7 @@ Contains account details: keep this file private.</p>{scope_line(report)}
 {findings_panel(open_, today, report, summary_table(open_, report, counts) + triage_bar(counts), len(todo))}
 {todo_panel(todo, report, len(open_))}
 {blind_panel(report)}
-{decisions_panel(findings, report)}
+{decisions_panel(report)}
 <p class="small">Traffic window {report['window_days']} days. Runtime dates read {esc(report['runtimes_read'])}. {tools}.</p>
 </main>{AGENT_PANEL}<script>{JS}</script></body></html>
 """
